@@ -2,6 +2,7 @@
 // reales. Storage, pg_net y Vault son simulaciones mínimas (ver baseDeDatos en sql.test.mjs); las políticas RLS, las funciones y el
 // disparador que se prueban son los de la migración.
 // Uso: node supabase/pruebas/capturas-avisos.test.mjs
+import { createHmac } from 'node:crypto';
 import { baseDeDatos, como } from './sql.test.mjs';
 
 let ok = 0, fallos = 0;
@@ -115,13 +116,47 @@ await prueba('sin secretos configurados (Vault vacío) no se llama a nadie y la 
   igual((await llamadas()).length, antes);
 });
 await db.query(`insert into vault._secretos (name, decrypted_secret) values ('aviso_opiniones_url', 'https://proyecto.supabase.co/functions/v1/avisar-opinion'), ('aviso_opiniones_secreto', 'secreto-de-prueba-largo-0123456789abcdef')`);
-await prueba('con secretos, cada opinión nueva hace UNA llamada con el secreto en la cabecera', async () => {
+const SECRETO = 'secreto-de-prueba-largo-0123456789abcdef';
+// La Edge Function recibe el cuerpo como texto; pg_net lo envía con la serialización de jsonb, que es la que se firma.
+const cuerpoTexto = async (body) => (await db.query(`select ($1::jsonb)::text as t`, [JSON.stringify(body)])).rows[0].t;
+const verificar = async (hora, firma, cuerpo) => (await rpc(null, `select public.aviso_verificar($1, $2, $3) as v`, [hora, firma, cuerpo]))[0].v;
+await prueba('con secretos, cada opinión nueva hace UNA llamada FIRMADA (HMAC) y SIN el secreto en ninguna cabecera (migración 10)', async () => {
   const antes = (await llamadas()).length;
   await enviar(caro);
   const l = (await llamadas()).slice(antes);
   igual(l.length, 1);
   igual(l[0].url, 'https://proyecto.supabase.co/functions/v1/avisar-opinion');
-  igual(l[0].headers['x-forja-aviso'], 'secreto-de-prueba-largo-0123456789abcdef');
+  assert(!('x-forja-aviso' in l[0].headers), 'todavía se envía la cabecera antigua x-forja-aviso');
+  assert(!JSON.stringify(l[0].headers).includes(SECRETO), 'el secreto aparece en las cabeceras');
+  const hora = Number(l[0].headers['x-forja-hora']);
+  assert(Number.isInteger(hora) && Math.abs(hora - Date.now() / 1000) < 60, 'x-forja-hora no es la hora actual');
+  const esperada = createHmac('sha256', SECRETO).update(`${hora}.${await cuerpoTexto(l[0].body)}`).digest('hex');
+  igual(l[0].headers['x-forja-firma'], esperada, 'la firma no es HMAC-SHA256(secreto, hora.cuerpo)');
+});
+await prueba('aviso_verificar: acepta el aviso auténtico UNA sola vez; la repetición se rechaza', async () => {
+  const l = (await llamadas()).at(-1);
+  const cuerpo = await cuerpoTexto(l.body);
+  igual(await verificar(Number(l.headers['x-forja-hora']), l.headers['x-forja-firma'], cuerpo), true);
+  igual(await verificar(Number(l.headers['x-forja-hora']), l.headers['x-forja-firma'], cuerpo), false, 'reutilización:');
+});
+await prueba('aviso_verificar rechaza firma falsa, cuerpo cambiado, aviso caducado (> 5 min) y opinión inexistente', async () => {
+  await enviar(ben);
+  const l = (await llamadas()).at(-1);
+  const hora = Number(l.headers['x-forja-hora']);
+  const cuerpo = await cuerpoTexto(l.body);
+  const firmar = (h, c, s = SECRETO) => createHmac('sha256', s).update(`${h}.${c}`).digest('hex');
+  igual(await verificar(hora, firmar(hora, cuerpo, 'otro-secreto-de-prueba-largo-0123456789'), cuerpo), false, 'firma con otro secreto:');
+  const cambiado = cuerpo.replace('"error"', '"sugerencia"');
+  igual(await verificar(hora, firmar(hora, cuerpo), cambiado), false, 'cuerpo cambiado:');
+  igual(await verificar(hora - 400, firmar(hora - 400, cuerpo), cuerpo), false, 'caducado:');
+  const inventado = cuerpo.replace(l.body.id, crypto.randomUUID());
+  igual(await verificar(hora, firmar(hora, inventado), inventado), false, 'opinión inexistente:');
+  igual(await verificar(hora, 'no-es-hex', cuerpo), false, 'formato:');
+  igual(await verificar(hora, firmar(hora, cuerpo), cuerpo), true, 'el auténtico sigue valiendo después de los intentos:');
+});
+await prueba('avisos_consumidos no es accesible desde la API', async () => {
+  await falla(rpc(ana, `select * from privado.avisos_consumidos`), /permission denied/);
+  await falla(rpc(null, `select * from privado.avisos_consumidos`), /permission denied/);
 });
 await prueba('la notificación NO lleva el texto, ni el autor, ni el email, ni los datos técnicos ni el resumen', async () => {
   const antes = (await llamadas()).length;

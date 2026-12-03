@@ -87,9 +87,14 @@ test('la función no contiene ninguna contraseña ni secreto escrito en el códi
   const idx = readFileSync(new URL('../../supabase/functions/avisar-opinion/index.ts', import.meta.url), 'utf8');
   const cor = readFileSync(new URL('../../supabase/functions/avisar-opinion/correo.ts', import.meta.url), 'utf8');
   for (const f of [idx, cor]) {
-    assert.ok(!/@gmail\.com|@hotmail|@outlook|sb_secret_|sb_publishable_|eyJ[A-Za-z0-9_-]{15,}|password\s*[:=]\s*['"][^'"]{6,}/i.test(f), 'no debe haber correos, claves ni contraseñas escritas');
+    // El prefijo suelto `sb_publishable_` (para reconocer la clave pública del entorno) no es una clave; una clave real lleva caracteres detrás.
+    assert.ok(!/@gmail\.com|@hotmail|@outlook|sb_secret_[A-Za-z0-9]|sb_publishable_[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{15,}|password\s*[:=]\s*['"][^'"]{6,}/i.test(f), 'no debe haber correos, claves ni contraseñas escritas');
   }
-  for (const n of ['AVISO_SECRETO', 'AVISO_SMTP_USUARIO', 'AVISO_SMTP_CLAVE', 'AVISO_DESTINO']) assert.ok(idx.includes(`Deno.env.get('${n}')`), `lee ${n} del entorno`);
+  for (const n of ['AVISO_SMTP_USUARIO', 'AVISO_SMTP_CLAVE', 'AVISO_DESTINO', 'SUPABASE_URL']) assert.ok(idx.includes(`Deno.env.get('${n}')`), `lee ${n} del entorno`);
+  // v2: el aviso se comprueba con la firma HMAC en la base (aviso_verificar); la función ya no usa ningún secreto compartido.
+  const codigo = idx.replace(/^\s*\/\/[^\n]*$/gm, ''); // sin los comentarios (explican que el secreto antiguo ya no se usa)
+  assert.ok(!codigo.includes('AVISO_SECRETO') && !codigo.includes('x-forja-aviso'), 'v2 no usa el secreto antiguo ni su cabecera');
+  assert.ok(idx.includes('aviso_verificar') && idx.includes('x-forja-firma') && idx.includes('x-forja-hora'), 'v2 verifica la firma con aviso_verificar');
   assert.ok(idx.includes('port: 465') && idx.includes('secure: true'), 'Gmail por el 465 con TLS (25 y 587 están bloqueados en Edge Functions)');
-  assert.ok(!/console\.(log|error)\([^)]*(clave|secreto|usuario|aviso\b)/.test(idx.replace("console.error('no se pudo enviar el aviso:'", '')), 'no registra secretos');
+  assert.ok(!/console\.(log|error)\([^)]*(clave|secreto|usuario|aviso\b)/.test(idx.replace("console.error('no se pudo enviar el aviso:'", '').replace("console.log('aviso aceptado (v2, solo firmado)')", '')), 'no registra secretos');
 });

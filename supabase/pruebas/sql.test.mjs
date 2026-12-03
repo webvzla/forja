@@ -5,13 +5,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const carpeta = join(aqui, '..', 'migrations');
 
 export async function baseDeDatos() {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
+    -- Como en Supabase: pgcrypto en el esquema extensions (la migración 10 firma los avisos con extensions.hmac).
+    create schema extensions; create extension pgcrypto schema extensions;
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema auth;
     create table auth.users (id uuid primary key default gen_random_uuid(), email text unique);
@@ -314,10 +317,10 @@ async function principal() {
       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).rows;
     igual(r, []);
   });
-  await prueba('ninguna función de public es ejecutable por anon', async () => {
+  await prueba('ninguna función de public es ejecutable por anon, salvo aviso_verificar (la usa la Edge Function, migración 10)', async () => {
     const r = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`)).rows;
-    igual(r, []);
+    igual(r, [{ proname: 'aviso_verificar' }]);
   });
 
   console.log(`\n${ok} pruebas correctas, ${fallos} fallidas (fecha del servidor: ${hoy})`);

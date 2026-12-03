@@ -339,7 +339,7 @@ test('los archivos nuevos no usan Supabase, la nube ni el servidor de ARENA', ()
     assert.ok(!/supabase|from '\.\/nube'|servidorArena|ArenaNube|fetch\(/.test(t), `${f} no debe tocar el servidor (la red está solo en nube.ts y App.tsx)`);
   }
 });
-test('las 8 migraciones ya aplicadas no han cambiado (huella) y la única nueva es la 9: avisos y capturas de opiniones', async () => {
+test('las 9 migraciones ya aplicadas no han cambiado (huella) y la única nueva es la 10: avisos firmados', async () => {
   const { createHash } = await import('node:crypto');
   const huellas = {
     '20261112000001_base_perfiles.sql': 'd38861cb8a1ee6a4f539b02d4ddd355df6a36a06014b18e9974b63d489c6cebf',
@@ -350,10 +350,15 @@ test('las 8 migraciones ya aplicadas no han cambiado (huella) y la única nueva 
     '20261112000006_arena_permisos.sql': '99f18a4ec9802e143488dc3f128f35e86ec16354fde6fdb57a309120987dba4a',
     '20261112000007_seguridad.sql': 'a4b7cb24b6e6cc1c57a69c172a48c9ae5b43809b3efe82b42517f75064a40c2d',
     '20261118000008_beta_opiniones.sql': 'e09a7b54e9ac2fb617805b9e895790ea623d726a21652c890d33e8e212f66e85',
+    '20261120000009_opiniones_avisos_y_capturas.sql': 'd0e00f866fdae918cd79205681e880eeea26ff28fd5e73efb41029ec0e4b061c',
   };
   const carpeta = new URL('../../supabase/migrations/', import.meta.url);
   const m = readdirSync(carpeta).filter((f) => f.endsWith('.sql')).sort();
-  assert.deepEqual(m, [...Object.keys(huellas), '20261120000009_opiniones_avisos_y_capturas.sql'], 'solo se añade la migración 9');
+  assert.deepEqual(m, [...Object.keys(huellas), '20261203000010_avisos_firmados.sql'], 'solo se añade la migración 10');
+  // La 10 solo toca lo suyo: su único borrado es la limpieza de su propia tabla de avisos consumidos (> 30 días).
+  const diez = readFileSync(new URL('20261203000010_avisos_firmados.sql', carpeta), 'utf8').replace(/--[^\n]*/g, '');
+  assert.ok(!/drop\s+table|truncate/i.test(diez) && (diez.match(/delete\s+from\s+[\w.]+/gi) ?? []).every((d) => /privado\.avisos_consumidos$/i.test(d)), 'la migración 10 no borra tablas ni datos ajenos');
+  assert.ok(!/(alter|drop)\s+(table|function)[^;]*(actividad|marcas|retos|amistades|perfiles|datos_usuario|registrar_entreno|ranking|beta_opiniones)/i.test(diez), 'la migración 10 no toca Arena, la cuenta ni las opiniones');
   for (const [f, h] of Object.entries(huellas)) assert.equal(createHash('sha256').update(readFileSync(new URL(f, carpeta))).digest('hex'), h, `${f} no debe cambiar`);
   // La 9 solo toca lo suyo: no borra tablas ni datos ni toca las tablas de las reglas de Arena (solo reemplaza la función de opiniones de la 8).
   const nueva = readFileSync(new URL('20261120000009_opiniones_avisos_y_capturas.sql', carpeta), 'utf8').replace(/--[^\n]*/g, '');

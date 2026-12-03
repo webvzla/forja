@@ -1,21 +1,25 @@
 // Prueba LOCAL de extremo a extremo de las CAPTURAS opcionales y del AVISO de opinión nueva: la app web real (compilada) en Chrome
-// contra el Supabase SIMULADO (Postgres en memoria con las migraciones y RLS REALES, incluida la migración 9; Storage y pg_net simulados).
+// contra el Supabase SIMULADO (Postgres en memoria con las migraciones y RLS REALES, migraciones 1-10; Storage y pg_net simulados).
 // NO usa Supabase real ni cuentas reales: todo ocurre en 127.0.0.1 con una cuenta inventada. Comprueba, usando la interfaz:
 //   · elegir una captura (JPG con EXIF/GPS, PNG con texto, imagen grande), ver la vista previa, quitarla y volver a ponerla;
 //   · que se SUBE sin metadatos, con ≤ 2 MB y ≤ 1600 px, a la carpeta privada `<id>/<uuid>.<ext>`, y que la opinión la enlaza;
 //   · rechazos: GIF, archivo que no es imagen, archivo enorme; fallo de subida (no se pierde nada ni se crea la opinión); límite de 10;
 //   · que no hay lecturas automáticas del almacén y que un bucket privado no responde por URL pública;
-//   · el aviso: una llamada por opinión, con secreto en la cabecera y SIN texto, autor, email, datos técnicos ni ruta de la captura.
-// Requisitos: 1) servidor simulado en :54321  2) web compilada con EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 servida en :5189
+//   · el aviso: una llamada por opinión, FIRMADA (HMAC-SHA256 con hora; el secreto nunca viaja), de un solo uso, y SIN texto, autor,
+//     email, datos técnicos ni ruta de la captura.
+// Requisitos: 1) servidor simulado en :54321  2) web compilada con EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 servida en la RAÍZ
+//    de :5189 (como forjagym.app, sin /forja/), con un vacio.json junto a index.html (datosIniciales() + un perfil y su plan)
 //   node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/e2e-adjuntos.mjs <carpeta-temporal>
 import { spawn } from 'node:child_process';
 import { Buffer } from 'node:buffer';
+import { createHmac } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { tieneMetadatos } from '../../src/adjuntos.ts';
 
 const API = 'http://127.0.0.1:54321';
-const WEB = 'http://127.0.0.1:5189/forja/';
+const WEB = 'http://127.0.0.1:5189/';
+const SECRETO = 'secreto-de-prueba-largo-0123456789abcdef';
 const salida = process.argv[2] ?? '.';
 mkdirSync(salida, { recursive: true });
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -178,7 +182,7 @@ try {
 
   console.log('El aviso (con secreto configurado en Vault)');
   // Se configura el secreto como lo haría el titular; a partir de aquí cada opinión nueva debe producir UN aviso sin datos sensibles.
-  await sql(`insert into vault._secretos values ('aviso_opiniones_url', 'https://proyecto.supabase.co/functions/v1/avisar-opinion'), ('aviso_opiniones_secreto', 'secreto-de-prueba-largo-0123456789abcdef')`);
+  await sql(`insert into vault._secretos values ('aviso_opiniones_url', 'https://proyecto.supabase.co/functions/v1/avisar-opinion'), ('aviso_opiniones_secreto', $1)`, [SECRETO]);
   await A.clic('Cerrar', 0);
   await A.clic('💬 Ayuda y opiniones');
 
@@ -195,7 +199,13 @@ try {
   const b2 = o2 ? Buffer.from(o2.base64, 'base64') : Buffer.alloc(0);
   prueba('lo subido es PNG sin trozos de texto ni metadatos', o2?.tipo === 'image/png' && !tieneMetadatos(b2) && !b2.includes('Pepe') && !b2.includes('Mayor'), { tipo: o2?.tipo, meta: tieneMetadatos(b2) });
   const llamadas = await sql(`select url, headers, body from net._llamadas order by id`);
-  prueba('el aviso: una sola llamada (solo la opinión posterior al secreto), con el secreto en la cabecera', llamadas.length === 1 && llamadas[0].headers['x-forja-aviso'] === 'secreto-de-prueba-largo-0123456789abcdef' && llamadas[0].url.endsWith('/avisar-opinion'), llamadas);
+  const cab = llamadas[0]?.headers ?? {};
+  prueba('el aviso: una sola llamada (solo la opinión posterior al secreto), firmada y SIN el secreto en ninguna cabecera', llamadas.length === 1 && llamadas[0].url.endsWith('/avisar-opinion') && !('x-forja-aviso' in cab) && /^\d+$/.test(cab['x-forja-hora'] ?? '') && /^[0-9a-f]{64}$/.test(cab['x-forja-firma'] ?? '') && !JSON.stringify(cab).includes(SECRETO), llamadas);
+  // pg_net envía el cuerpo con la serialización de jsonb: es lo que se firma y lo que recibe la Edge Function.
+  const cuerpoFirmado = (await sql(`select (body::jsonb)::text as t from net._llamadas order by id limit 1`))[0]?.t ?? '';
+  prueba('la firma es HMAC-SHA256(secreto, hora.cuerpo)', cab['x-forja-firma'] === createHmac('sha256', SECRETO).update(`${cab['x-forja-hora']}.${cuerpoFirmado}`).digest('hex'), cab);
+  const verificar = async () => (await sql(`select public.aviso_verificar($1::bigint, $2, $3) as v`, [cab['x-forja-hora'], cab['x-forja-firma'], cuerpoFirmado]))[0]?.v;
+  prueba('aviso_verificar acepta el aviso auténtico una vez y rechaza reutilizarlo', (await verificar()) === true && (await verificar()) === false);
   const cuerpoAviso = JSON.stringify(llamadas[0]?.body ?? {});
   prueba('el aviso NO lleva el texto, el autor, el email, los datos técnicos ni la ruta de la captura, solo si trae captura', ['Pepe', 'Mayor', 'gráficas', uid, CORREO, 'Mozilla', 'opiniones-adjuntos', '.png'].every((x) => !cuerpoAviso.includes(x)) && llamadas[0]?.body?.con_adjunto === true && llamadas[0]?.body?.tipo === 'sugerencia', cuerpoAviso);
 

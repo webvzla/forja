@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ADJUNTO_MAX_BYTES, BUCKET_ADJUNTOS, ENTRADA_MAX_BYTES, MAX_CAPTURAS_POR_PERSONA, TIPOS_ADJUNTO, formatoBytes, limpiarImagen, mensajeErrorSubida, rutaAdjunto, tieneMetadatos, uuidNuevo, validarEntrada } from './adjuntos';
+import { ADJUNTO_MAX_BYTES, BUCKET_ADJUNTOS, ErrorCaptura, ENTRADA_MAX_BYTES, MAX_CAPTURAS_POR_PERSONA, TIPOS_ADJUNTO, formatoBytes, limpiarImagen, mensajeErrorSubida, rutaAdjunto, tieneMetadatos, uuidNuevo, validarEntrada } from './adjuntos';
 import { Datos } from './datos';
 import { CORREO_CONTACTO } from './legal';
 import { sb, usuarioActual } from './nube';
@@ -62,13 +62,15 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
     setProcesando(true);
     try {
       const limpia = await limpiarImagen(f);
-      if (tieneMetadatos(new Uint8Array(await limpia.blob.arrayBuffer()))) throw new Error('metadatos');
+      if (tieneMetadatos(new Uint8Array(await limpia.blob.arrayBuffer()))) throw new ErrorCaptura('metadatos');
       soltar();
       const url = URL.createObjectURL(limpia.blob);
       urlActual.current = url;
       setAdjunto({ blob: limpia.blob, tipo: limpia.tipo, url, ancho: limpia.ancho, alto: limpia.alto, reducida: limpia.reducida });
-    } catch {
-      setErrorAdjunto('No se pudo preparar esa imagen. Prueba con otra captura (JPG, PNG o WebP).');
+    } catch (e) {
+      // Código corto (sin datos de la imagen ni de la persona) para poder decirnos qué paso falló.
+      const ref = e instanceof ErrorCaptura ? e.referencia : 'otro';
+      setErrorAdjunto(`No se pudo preparar esa imagen. Prueba con otra captura (JPG, PNG o WebP). Código: ${ref}`);
     }
     setProcesando(false);
   };

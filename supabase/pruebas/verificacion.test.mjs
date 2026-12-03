@@ -18,7 +18,7 @@ const db = await baseDeDatos();
 await prueba('sobre las migraciones reales todas las comprobaciones dan OK', async () => {
   const f = await filas(db);
   const mal = f.filter((x) => x.estado !== 'OK');
-  if (f.length !== 18) throw new Error(`se esperaban 18 comprobaciones y hay ${f.length}`);
+  if (f.length !== 19) throw new Error(`se esperaban 19 comprobaciones y hay ${f.length}`);
   if (mal.length) throw new Error(mal.map((x) => `${x.n} ${x.comprobacion}: ${x.resultado} (esperado ${x.esperado})`).join('\n      '));
 });
 for (const [nombre, ruptura, n] of [

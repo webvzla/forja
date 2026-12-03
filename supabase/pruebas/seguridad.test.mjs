@@ -156,10 +156,10 @@ await prueba('ráfaga de entrenos: límite de 20 por hora', async () => {
   try { for (let i = 0; i < 25; i++) { await rpc(fede, `select public.registrar_entreno($1, current_date, 50, 15)`, ['x' + i]); n++; } } catch { /* esperado */ }
   igual(n, 20);
 });
-await prueba('anónimo no puede ejecutar ninguna función ni leer tablas', async () => {
+await prueba('anónimo no puede ejecutar ninguna función (salvo aviso_verificar, migración 10) ni leer tablas', async () => {
   const r = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'privado') and has_function_privilege('anon', p.oid, 'execute')`)).rows;
-  igual(r, []);
+  igual(r, [{ proname: 'aviso_verificar' }]);
   const t = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname in ('public', 'privado') and c.relkind = 'r' and has_table_privilege('anon', c.oid, 'select')`)).rows;
   igual(t, []);
