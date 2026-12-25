@@ -24,10 +24,13 @@ async function como(uid, f) {
 
 const metadatos = new Map(); // id -> user_metadata que se envió al registrarse (options.data), como hace Supabase
 const registro = []; // solo para la prueba: qué token de captcha llegó a cada petición de autenticación
+const refrescos = new Map(); // refresh_token -> {id, email}: de un solo uso, como en Supabase
 function sesion(u) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: {}, user_metadata: metadatos.get(u.id) ?? {}, created_at: new Date().toISOString() };
-  return { access_token: jwt({ sub: u.id, role: 'authenticated', exp, email: u.email }), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: randomUUID(), user };
+  const refresh_token = randomUUID();
+  refrescos.set(refresh_token, { id: u.id, email: u.email });
+  return { access_token: jwt({ sub: u.id, role: 'authenticated', exp, email: u.email }), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token, user };
 }
 
 const firmas = new Map();
@@ -121,6 +124,12 @@ http.createServer(async (req, res) => {
       claves.set(cuerpo.email, { id, clave: cuerpo.password });
       if (cuerpo.data && typeof cuerpo.data === 'object') metadatos.set(id, cuerpo.data);
       return enviar(200, sesion({ id, email: cuerpo.email }));
+    }
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+      const u = refrescos.get(cuerpo.refresh_token);
+      if (!u) return enviar(400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' });
+      refrescos.delete(cuerpo.refresh_token);
+      return enviar(200, sesion(u));
     }
     if (url.pathname === '/auth/v1/token') {
       const u = claves.get(cuerpo.email);

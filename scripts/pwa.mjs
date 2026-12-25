@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-const dist = 'dist';
+const dist = process.argv[2] ?? 'dist'; // las pruebas indican otra carpeta
 const lista = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
     f.isDirectory() ? lista(join(dir, f.name)) : [join(dir, f.name)],

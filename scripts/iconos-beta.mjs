@@ -7,8 +7,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CHROME, OPCIONES_CHROME } from './pruebas/chrome.mjs';
 
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const originales = resolve('assets/iconos-originales');
 mkdirSync(originales, { recursive: true });
 for (const f of ['icon-512.png', 'icon-192.png', 'apple-touch-icon.png']) if (!existsSync(join(originales, f))) copyFileSync(join('public', f), join(originales, f));
@@ -18,7 +18,7 @@ const base = pathToFileURL(join(originales, 'icon-512.png')).href;
 const foto = (html, salida, lado) => {
   const pagina = join(tmp, 'p.html');
   writeFileSync(pagina, html);
-  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${lado},${lado}`, `--screenshot=${salida}`, pathToFileURL(pagina).href], { stdio: 'ignore' });
+  execFileSync(CHROME, [...OPCIONES_CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${lado},${lado}`, `--screenshot=${salida}`, pathToFileURL(pagina).href], { stdio: 'ignore' });
 };
 
 const grande = join(tmp, 'beta-512.png');

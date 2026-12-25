@@ -9,7 +9,8 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
 const modo = process.argv[2];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.css': 'text/css', '.md': 'text/plain', '.map': 'application/json' };
@@ -40,14 +41,13 @@ if (modo === 'servir') {
   const antes = JSON.parse(readFileSync(process.argv[5], 'utf8'));
   const WEB = `http://localhost:${PUERTO}/forja/`;
   mkdirSync(salida, { recursive: true });
-  const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   let ok = 0, fallos = 0;
   const prueba = (nombre, cond, detalle = '') => {
     if (cond) { ok++; console.log('  ✓', nombre); } else { fallos++; console.log('  ✗', nombre, detalle === '' ? '' : `\n      ${typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 500)}`); }
   };
   const p = modo === 'antigua' ? 9810 : 9820;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-usuario`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-usuario`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);

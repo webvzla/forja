@@ -14,6 +14,7 @@ import { datosDemo } from '../../src/demo.ts';
 import { fusionarLibros, mismoContenido, normalizarLibro } from '../../src/sincronizacion.ts';
 import { subirDatos } from '../../src/subida.ts';
 import { calcularXp, lunesDeSemana } from '../../src/xp.ts';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
 const URL = process.env.FORJA_URL;
 const KEY = process.env.FORJA_KEY;
@@ -22,10 +23,9 @@ const FORJA_E3 = process.env.FORJA_E3;
 const FORJA_CLAVE = process.env.FORJA_CLAVE;
 if (!/^https:\/\/jfjvcndrssbbbfazqvbs\.supabase\.co$/.test(URL ?? '') || !KEY || !FORJA_E1 || !FORJA_E3 || !FORJA_CLAVE) throw new Error('entorno no válido');
 if (/service_role|sb_secret/.test(KEY)) throw new Error('clave de administración no permitida');
-const WEB = 'http://127.0.0.1:5190/forja/';
+const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/forja/` : 'http://127.0.0.1:5190/forja/';
 const salida = process.argv[2] ?? '.';
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const DIA = 86400000;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -49,7 +49,7 @@ const rpc = async (u, f, a) => { const { data, error } = await u.c.rpc(f, a); if
 let puerto = 9500;
 async function dispositivo(nombre) {
   const p = puerto++;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);

@@ -13,12 +13,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { datosIniciales } from '../../src/datos.ts';
 import { calcularXp } from '../../src/xp.ts';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
-const API = 'http://127.0.0.1:54321';
-const WEB = 'http://127.0.0.1:5189/forja/';
+const API = process.env.FORJA_PRUEBA_API ?? 'http://127.0.0.1:54321';
+const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/forja/` : 'http://127.0.0.1:5189/forja/';
 const salida = process.argv[2] ?? '.';
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let ok = 0, fallos = 0;
@@ -35,11 +35,11 @@ async function http(ruta, cuerpo, token, metodo) {
 const sql = async (q, p = []) => (await http('/__prueba/sql', { sql: q, params: p }))[1];
 
 // ---------- Dispositivo (Chrome con perfil propio) ----------
-let siguientePuerto = 9400;
+let siguientePuerto = Number(process.env.FORJA_PRUEBA_CDP ?? 9400);
 async function dispositivo(nombre) {
   const puerto = siguientePuerto++;
   const perfil = `${salida}/perfil-${nombre}`;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${perfil}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${perfil}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) {
     try { objetivo = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find((t) => t.type === 'page'); } catch { /* aún arrancando */ }
@@ -115,7 +115,7 @@ try {
   await A.poner('mi-gym:v1', '/demo.json');
   await A.sinBienvenida();
   await A.recargar();
-  const demo = await (await fetch('http://127.0.0.1:5189/demo.json')).json();
+  const demo = await (await fetch(new URL('/demo.json', WEB))).json();
   const xpLocal = calcularXp({ ...datosIniciales(), ...demo }).xp; // lo que la lógica calcula con esos mismos datos
   prueba('(referencia) los datos de ejemplo valen XP', xpLocal > 0, xpLocal);
   await registrar(A, EMAIL);

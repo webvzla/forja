@@ -8,13 +8,13 @@ import { mkdirSync } from 'node:fs';
 
 import { datosIniciales } from '../../src/datos.ts';
 import { fusionarProgreso } from '../../src/sincronizacion.ts';
-import { calcularXp } from '../../src/xp.ts';
+import { calcularXp } from '../../src/xp.ts';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
 const salida = process.argv[2] ?? '.';
 const PUERTO = process.argv[3] ?? '8091';
 const WEB = `http://localhost:${PUERTO}/`;
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0, fallos = 0;
 const prueba = (nombre, cond, detalle = '') => {
@@ -24,7 +24,7 @@ const prueba = (nombre, cond, detalle = '') => {
 let puertoCdp = 9700;
 async function abrir() {
   const p = puertoCdp++;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-usuario`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${p}`, `--user-data-dir=${salida}/perfil-usuario`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);

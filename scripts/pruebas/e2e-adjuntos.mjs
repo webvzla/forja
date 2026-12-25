@@ -16,13 +16,13 @@ import { createHmac } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { tieneMetadatos } from '../../src/adjuntos.ts';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
-const API = 'http://127.0.0.1:54321';
-const WEB = 'http://127.0.0.1:5189/';
+const API = process.env.FORJA_PRUEBA_API ?? 'http://127.0.0.1:54321';
+const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/` : 'http://127.0.0.1:5189/';
 const SECRETO = 'secreto-de-prueba-largo-0123456789abcdef';
 const salida = process.argv[2] ?? '.';
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0, fallos = 0;
 const prueba = (nombre, cond, detalle = '') => {
@@ -35,7 +35,7 @@ const objeto = async (ruta) => { const r = await fetch(`${API}/__prueba/objeto?r
 
 async function abrir(nombre) {
   const puerto = 9900;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);

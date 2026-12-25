@@ -28,6 +28,9 @@
     "build:web": "expo export -p web && node scripts/pwa.mjs",
     "lanzamiento": "node scripts/lanzamiento.mjs",
     "comprobar": "node scripts/nombres.mjs && node scripts/secretos.mjs && node scripts/academia.mjs && tsc --noEmit && eslint .",
+    "pruebas": "node --import ./scripts/pruebas/registrar.mjs --test scripts/pruebas/*.test.mjs",
+    "pruebas:sql": "node --test supabase/pruebas/*.test.mjs",
+    "pruebas:web": "node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/e2e-todo.mjs",
     "huellas": "node scripts/huellas.mjs",
     "evidencias": "node scripts/evidencias.mjs",
     "terceros": "node scripts/terceros.mjs"

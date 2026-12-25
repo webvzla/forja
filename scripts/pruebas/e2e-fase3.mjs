@@ -4,12 +4,12 @@
 //   node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/e2e-fase3.mjs <carpeta-de-salida>
 import { spawn } from 'node:child_process';
 import { Buffer } from 'node:buffer';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
-const WEB = 'http://127.0.0.1:5191/forja/';
+const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/forja/` : 'http://127.0.0.1:5191/forja/';
 const salida = process.argv[2] ?? '.';
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0, fallos = 0;
 const prueba = (nombre, cond, detalle = '') => {
@@ -17,7 +17,7 @@ const prueba = (nombre, cond, detalle = '') => {
 };
 
 async function dispositivo(puerto, ancho, alto, movil) {
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${puerto}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${puerto}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);

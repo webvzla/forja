@@ -9,13 +9,13 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
+import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
-const API = 'http://127.0.0.1:54321';
-const WEB = 'http://127.0.0.1:5189/forja/';
+const API = process.env.FORJA_PRUEBA_API ?? 'http://127.0.0.1:54321';
+const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/forja/` : 'http://127.0.0.1:5189/forja/';
 const salida = process.argv[2] ?? '.';
 const distVersion = process.argv[3];
 mkdirSync(salida, { recursive: true });
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0, fallos = 0;
 const prueba = (nombre, cond, detalle = '') => {
@@ -29,10 +29,10 @@ async function http(ruta, cuerpo, metodo) {
 }
 const sql = async (q, p = []) => (await http('/__prueba/sql', { sql: q, params: p }))[1];
 
-let siguiente = 9500;
+let siguiente = Number(process.env.FORJA_PRUEBA_CDP ?? 9500);
 async function dispositivo(nombre) {
   const puerto = siguiente++;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${salida}/perfil-${nombre}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
   for (let i = 0; i < 60 && !objetivo; i++) { try { objetivo = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find((t) => t.type === 'page'); } catch { /* arrancando */ } if (!objetivo) await espera(250); }
   const ws = new WebSocket(objetivo.webSocketDebuggerUrl);
