@@ -113,7 +113,7 @@ export function paleta(a: Apariencia) {
     nivel1: mezcla(base.campo, acento, 0.35), // escala de intensidad (mapa muscular, gráficos)
     nivel2: mezcla(base.campo, acento, 0.65),
     nivel3: acento,
-    placeholder: oscuro ? '#747987' : '#8A8F9B',
+    placeholder: oscuro ? '#9599A6' : '#636876', // se leen a 4,5:1 también dentro de los campos
     velo: oscuro ? 'rgba(0,0,0,.72)' : 'rgba(20,22,27,.45)',
     oroMedalla: oscuro ? '#F5C542' : '#A87800',
     plata: oscuro ? '#C9CED8' : '#6F7785',
@@ -163,6 +163,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     document.body && (document.body.style.backgroundColor = c.fondo);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.fondo);
     document.documentElement.style.colorScheme = c.oscuro ? 'dark' : 'light';
+    document.documentElement.classList.toggle('claro', !c.oscuro); // ver public/index.html
     if (apariencia.modo === 'auto' && window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => window.location.reload());
     }

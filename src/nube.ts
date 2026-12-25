@@ -14,9 +14,25 @@ export const nubeActiva = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 // La IA necesita la nube (la clave de Gemini vive en el servidor) y que esté activada en config.ts.
 export const iaActiva = nubeActiva && IA_ACTIVA;
 
+// Una red que no contesta (wifi del gimnasio sin salida, metro…) no puede dejar una petición esperando para siempre: se corta y
+// se reintenta más tarde. Leer y entrar, 20 s; subir datos o una captura, 60 s.
+function conLimite(url: RequestInfo | URL, op: RequestInit = {}): Promise<Response> {
+  const corte = new AbortController();
+  const subida = !!op.method && !/^(GET|HEAD)$/i.test(op.method) && !String(url).includes('/auth/v1/');
+  const t = setTimeout(() => corte.abort(), subida ? 60000 : 20000);
+  if (op.signal?.aborted) corte.abort();
+  op.signal?.addEventListener('abort', () => corte.abort(), { once: true });
+  return fetch(url, { ...op, signal: corte.signal }).finally(() => clearTimeout(t));
+}
+
+// Dónde guarda supabase-js la sesión en este dispositivo (es su nombre por defecto: no cambiarlo o se cerrarían todas las sesiones).
+const CLAVE_SESION = nubeActiva ? `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token` : '';
+
 export const sb: SupabaseClient | null = nubeActiva
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { fetch: conLimite },
       auth: {
+        storageKey: CLAVE_SESION,
         storage: AsyncStorage,
         persistSession: true,
         autoRefreshToken: true,
@@ -35,6 +51,19 @@ export async function usuarioActual(): Promise<User | null> {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   return data.session?.user ?? null;
+}
+
+// Quién tiene la sesión iniciada en este dispositivo, SIN usar la red. `usuarioActual` renueva antes la sesión caducada (dura una
+// hora) y sin cobertura tarda medio minuto en rendirse y contesta «nadie»: no sirve para abrir la app en un gimnasio sin red.
+// Solo decide qué se enseña de lo que ya está en el dispositivo; el servidor sigue comprobando la sesión en cada petición.
+export async function usuarioGuardado(): Promise<User | null> {
+  if (!sb) return null;
+  try {
+    const s = JSON.parse((await AsyncStorage.getItem(CLAVE_SESION)) ?? 'null');
+    return s?.refresh_token && typeof s.user?.id === 'string' ? (s.user as User) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function mensajeError(e: unknown) {
@@ -99,9 +128,20 @@ export const alFusionarProgreso = (f: (d: Datos) => void) => {
   alFusionar = f;
 };
 
+// Si algo no se ha podido subir, se reintenta solo (a los 10 s, 20 s, 40 s… y como mucho cada 3 minutos) hasta conseguirlo: no hace
+// falta otro cambio ni que el navegador avise de que ha vuelto la red.
+let reintento: ReturnType<typeof setTimeout> | null = null;
+let fallidos = 0;
+function programarReintento() {
+  if (reintento) clearTimeout(reintento);
+  reintento = setTimeout(() => void volcar(), Math.min(180000, 10000 * 2 ** Math.min(fallidos++, 5)));
+}
+
 async function volcar() {
   if (!sb || !pendiente || escribiendo) return;
   escribiendo = true;
+  if (reintento) clearTimeout(reintento);
+  reintento = null;
   const { uid } = pendiente;
   // Lo último que se leyó de la nube se incorpora siempre antes de subir (la fusión no depende del orden).
   const d = porIncorporar ? fusionarDatos(pendiente.d, porIncorporar) : pendiente.d;
@@ -124,12 +164,18 @@ async function volcar() {
       porIncorporar = null;
     }
   } catch (e) {
-    error = e; // fallo de red: se reintenta con el próximo cambio
+    error = e; // fallo de red: se reintenta solo
   }
   escribiendo = false;
   avisar(bloqueadoPorVersion ? 'version-antigua' : error ? 'sin-conexion' : 'guardado');
-  if (error && !bloqueadoPorVersion && !pendiente) pendiente = { uid, d }; // se reintenta con el próximo cambio
-  if (pendiente && !error) volcar();
+  if (cerrada) pendiente = null;
+  else if (error && !bloqueadoPorVersion) {
+    if (!pendiente) pendiente = { uid, d };
+    programarReintento();
+  } else if (!error) {
+    fallidos = 0;
+    if (pendiente) volcar();
+  }
 }
 
 // Trae lo que hicieron otros dispositivos (sin subir nada) y lo incorpora a la pantalla. Se llama al volver a la app,
@@ -150,20 +196,59 @@ export async function sincronizarAhora(uid: string): Promise<boolean> {
   return true;
 }
 
-// Sube ya lo pendiente (p. ej. justo antes de cerrar sesión) y espera a que termine.
-export async function volcarYa() {
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Sube ya lo pendiente (p. ej. justo antes de cerrar sesión). Devuelve true si la nube se ha quedado con todo; false si en
+// `maximo` ms no ha dado tiempo o no hay conexión (lo pendiente sigue pendiente).
+export async function volcarYa(maximo = 8000): Promise<boolean> {
   if (temporizador) {
     clearTimeout(temporizador);
     temporizador = null;
   }
-  for (let i = 0; i < 50 && escribiendo; i++) await new Promise((r) => setTimeout(r, 100));
-  await volcar();
+  const fin = Date.now() + maximo;
+  let intentado = false;
+  while (Date.now() < fin) {
+    if (!escribiendo) {
+      if (!pendiente) return !bloqueadoPorVersion;
+      if (intentado) return false; // ya se ha intentado y ha fallado
+      intentado = true;
+      void volcar();
+    }
+    await esperar(100);
+  }
+  return false;
 }
 
-// Si un guardado falló sin conexión, se reintenta en cuanto vuelve la red (no hace falta otro cambio).
-if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('online', () => void volcar());
+// Cierra la sesión en ESTE dispositivo pase lo que pase con la red. `signOut()` de supabase-js no borra la sesión guardada si el
+// servidor no contesta: la app enseñaba la pantalla de entrar, pero al recargar la cuenta seguía abierta.
+let cerrada = false;
+export async function cerrarSesion() {
+  if (!sb) return;
+  cerrada = true; // lo que quede a medio subir ya no se reintenta con esta sesión
+  pendiente = null;
+  if (reintento) clearTimeout(reintento);
+  let tarde = false;
+  const cierre = (async () => {
+    const { error } = await sb.auth.signOut();
+    if (error && !tarde) await sb.auth.signOut({ scope: 'local' });
+  })().catch(() => {});
+  await Promise.race([cierre, esperar(6000)]);
+  tarde = true;
+  await AsyncStorage.removeItem(CLAVE_SESION);
+}
+
+// Al volver la red o al volver a la app, lo pendiente se sube sin esperar al siguiente reintento.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  const yaMismo = () => {
+    fallidos = 0;
+    void volcar();
+  };
+  window.addEventListener('online', yaMismo);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && yaMismo());
+}
 
 export function guardarNube(uid: string, d: Datos) {
+  cerrada = false;
   pendiente = { uid, d };
   if (temporizador) clearTimeout(temporizador);
   temporizador = setTimeout(volcar, 1500);

@@ -15,16 +15,45 @@
       html, body { height: 100%; margin: 0; background: #0E0F13; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Portada mientras se descarga la app: React la sustituye en cuanto está lista. */
+      .portada { margin: auto; padding: 24px; text-align: center; font: 600 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #A4A9B6; }
+      .portada img { display: block; margin: 0 auto 18px; border-radius: 22px; }
+      .portada button { min-height: 48px; margin-top: 14px; padding: 0 24px; border: 0; border-radius: 999px; background: #B8F34A; color: #111; font: inherit; font-weight: 800; }
+      .portada i { display: block; width: 96px; height: 4px; margin: 0 auto; border-radius: 4px; background: #B8F34A; animation: latido 1.1s ease-in-out infinite alternate; }
+      .claro .portada { color: #5A606D; }
+      .claro .portada i, .claro .portada button { background: #3C7D12; color: #fff; }
+      /* Instalada en el iPhone, la hora y la batería son siempre blancas: en modo claro necesitan una franja oscura detrás. */
+      .claro body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #0E0F13; z-index: 2147483647; pointer-events: none; }
+      @keyframes latido { from { opacity: .25; transform: scaleX(.45); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .portada i { animation: none; } }
     </style>
     <meta name="author" content="Titular de FORJA" />
     <meta name="copyright" content="© 2026 FORJA" />
     <meta name="description" content="FORJA BETA: rutinas de gym a tu medida, despensa con escáner de tickets, recetas con lo que tienes y retos con amigos. Versión de pruebas." />
     <script>
+      // La portada sale ya con el fondo del tema elegido (el mismo ajuste que lee src/tema.ts), para que no haya un fogonazo.
+      try {
+        var modo = (JSON.parse(localStorage.getItem('forja:apariencia') || 'null') || {}).modo;
+        if (modo === 'claro' || (modo === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) {
+          document.documentElement.className = 'claro';
+          document.documentElement.style.background = '#F3F4F6';
+          document.querySelector('meta[name="theme-color"]').content = '#F3F4F6';
+          document.head.appendChild(document.createElement('style')).textContent = 'body { background: #F3F4F6 }';
+        }
+      } catch (e) {}
+      // Si la app no termina de descargarse (se corta la red a medias), se dice y se puede reintentar.
+      window.addEventListener('error', function (e) {
+        var p = e.target && e.target.tagName === 'SCRIPT' && document.getElementById('portada');
+        if (!p) return;
+        p.innerHTML = 'No se ha podido cargar FORJA.<br>Comprueba la conexión y vuelve a intentarlo.<br><button type="button">Reintentar</button>';
+        p.querySelector('button').onclick = function () { location.reload(); };
+      }, true);
       // Chrome avisa una sola vez de que la app se puede instalar: se guarda para el botón "Instalar".
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; window.dispatchEvent(new Event('forja-instalable')); });
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="portada" id="portada" role="status"><img src="icon-192.png" width="96" height="96" alt="" /><i></i><span style="position:absolute;opacity:0">Cargando FORJA…</span></div></div>
+    <noscript><p style="color:#F5F5F2;font:16px system-ui;padding:24px">FORJA necesita JavaScript para funcionar. Actívalo en tu navegador y vuelve a cargar.</p></noscript>
   </body>
 </html>

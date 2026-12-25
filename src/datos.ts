@@ -122,7 +122,7 @@ export function claveDia(t = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const CLAVE = 'mi-gym:v1';
+export const CLAVE = 'mi-gym:v1';
 
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 

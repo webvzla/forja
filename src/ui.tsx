@@ -1,9 +1,64 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
-import { ReactNode } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, Vibration } from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import { Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, Vibration } from 'react-native';
 
+import { useAtras } from './atras';
 import { c, radio, tam } from './tema';
 export { c, tam };
+
+// react-native-web no traduce `accessibilityState`: sin `aria-…`, VoiceOver y TalkBack no dicen qué opción está elegida. Para
+// casillas y opciones se usa `aria-checked`, para pestañas `aria-selected` y para botones que se quedan marcados, esto:
+export const elegido = (si: boolean) => ({ accessibilityState: { selected: si }, 'aria-pressed': si });
+
+// Distancia al borde de abajo respetando la barra del iPhone (en nativo la pone SafeAreaView).
+export const sobreElBorde = (n: number) => (Platform.OS === 'web' ? (`calc(${n}px + env(safe-area-inset-bottom, 0px))` as unknown as number) : n);
+
+// Cuánto tapa el teclado del móvil (Safari no encoge la página: solo la parte visible).
+export function useTeclado() {
+  const [tapado, setTapado] = useState(0);
+  useEffect(() => {
+    const v = Platform.OS === 'web' && typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!v) return;
+    const medir = () => setTapado(v.scale > 1.05 ? 0 : Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)));
+    v.addEventListener('resize', medir);
+    v.addEventListener('scroll', medir);
+    return () => {
+      v.removeEventListener('resize', medir);
+      v.removeEventListener('scroll', medir);
+    };
+  }, []);
+  return tapado;
+}
+
+export const Encabezado = ({ children, nivel = 2, estilo }: { children: ReactNode; nivel?: 1 | 2 | 3; estilo: object }) => (
+  <Text role="heading" {...({ 'aria-level': nivel } as object)} style={estilo}>{children}</Text>
+);
+
+// Pantalla completa que se abre encima (Ajustes, Novedades, Academy…): título, ✕ y todo por debajo de la hora del iPhone.
+export function Pantalla(p: { titulo: string; cerrar: string; onCerrar: () => void; children: ReactNode; sobretitulo?: string; boton?: ReactNode }) {
+  useAtras(p.onCerrar);
+  return (
+    <Modal animationType="slide" visible onRequestClose={p.onCerrar} aria-label={p.titulo}>
+      <SafeAreaView style={e.pantalla}>
+        <View style={e.cabecera}>
+          <View style={{ flex: 1 }}>
+            {p.sobretitulo ? <Text style={e.sobretitulo}>{p.sobretitulo}</Text> : null}
+            <Encabezado nivel={1} estilo={e.pantallaTitulo}>{p.titulo}</Encabezado>
+          </View>
+          {p.boton}
+          <BotonRedondo etiqueta={p.cerrar} onPress={p.onCerrar} texto="✕" />
+        </View>
+        {p.children}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+export const BotonRedondo = (p: { etiqueta: string; onPress: () => void; texto?: string; children?: ReactNode }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={p.etiqueta} onPress={p.onPress} style={({ pressed }) => [e.redondo, pressed && { opacity: 0.6 }]} hitSlop={8}>
+    {p.children ?? <Text style={e.redondoTexto}>{p.texto}</Text>}
+  </Pressable>
+);
 
 type PropsPildora = {
   texto: string;
@@ -43,23 +98,23 @@ export function Pildora({ texto, onPress, tipo = 'oro', deshabilitado, chica }: 
 }
 
 export const Campo = (p: TextInputProps) => (
-  <TextInput placeholderTextColor={c.placeholder} {...p} style={[e.campo, p.style]} />
+  <TextInput placeholderTextColor={c.placeholder} {...p} style={[e.campo, p.multiline && { paddingVertical: 12 }, p.style]} />
 );
 
-export const Titulo = ({ children }: { children: ReactNode }) => <Text style={e.titulo}>{children}</Text>;
+export const Titulo = ({ children }: { children: ReactNode }) => <Encabezado nivel={1} estilo={e.titulo}>{children}</Encabezado>;
 export const Tarjeta = ({ children, destacada }: { children: ReactNode; destacada?: boolean }) => (
   <View style={[e.tarjeta, destacada && { borderColor: c.oro, borderWidth: 1.5 }]}>{children}</View>
 );
 
 // ---------- Componentes del sistema de diseño ----------
-export const Seccion = ({ children }: { children: ReactNode }) => <Text style={e.seccion}>{children}</Text>;
+export const Seccion = ({ children }: { children: ReactNode }) => <Encabezado estilo={e.seccion}>{children}</Encabezado>;
 
 export function Chip(p: { texto: string; activo?: boolean; onPress?: () => void; etiqueta?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={p.etiqueta ?? p.texto}
-      accessibilityState={{ selected: !!p.activo }}
+      {...elegido(!!p.activo)}
       onPress={p.onPress}
       style={({ pressed }) => [e.chip, p.activo && { backgroundColor: c.oro }, pressed && { opacity: 0.7 }]}
     >
@@ -76,7 +131,7 @@ export function Segmentos<T extends string>(p: { valor: T; opciones: [T, string]
         <Pressable
           key={v}
           accessibilityRole="tab"
-          accessibilityState={{ selected: v === p.valor }}
+          aria-selected={v === p.valor}
           onPress={() => p.onCambio(v)}
           style={[e.segmento, v === p.valor && { backgroundColor: c.tarjeta }]}
         >
@@ -94,7 +149,9 @@ export function Barra(p: { valor: number; max: number; color?: string; alto?: nu
       style={[e.barra, { height: p.alto ?? 10 }]}
       accessibilityRole="progressbar"
       accessibilityLabel={p.etiqueta}
-      accessibilityValue={{ min: 0, max: p.max, now: Math.min(p.valor, p.max) }}
+      aria-valuemin={0}
+      aria-valuemax={p.max}
+      aria-valuenow={Math.min(p.valor, p.max)}
     >
       <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: radio.pildora, backgroundColor: p.color ?? c.oro }} />
     </View>
@@ -168,23 +225,33 @@ export function Dialogo(p: {
   si: string;
   no?: string;
   peligro?: boolean;
+  tipoSi?: 'oro' | 'neutro'; // «neutro» cuando el único botón es Cancelar o Cerrar
   onSi: () => void;
   onNo?: () => void;
   children?: ReactNode;
 }) {
+  const cerrar = p.onNo ?? p.onSi;
+  const teclado = useTeclado();
+  useAtras(cerrar);
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={p.onNo ?? p.onSi}>
-      <View style={e.velo}>
-        <View style={e.dialogo}>
-          <Text style={e.dialogoTitulo}>{p.titulo}</Text>
-          {p.mensaje ? <Text style={e.dialogoMensaje}>{p.mensaje}</Text> : null}
-          {p.children}
-          <View style={{ gap: 10, marginTop: 8 }}>
-            <Pildora texto={p.si} tipo={p.peligro ? 'peligro' : 'oro'} onPress={p.onSi} />
-            {p.no && p.onNo ? <Pildora texto={p.no} tipo="neutro" onPress={p.onNo} /> : null}
+    <Modal transparent animationType="fade" visible onRequestClose={cerrar} aria-label={p.titulo}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.velo }}>
+        <View style={[e.velo, { paddingBottom: 16 + teclado }]}>
+          <View style={e.dialogo}>
+            <Encabezado estilo={e.dialogoTitulo}>{p.titulo}</Encabezado>
+            {p.mensaje || p.children ? (
+              <ScrollView style={e.dialogoCuerpo} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
+                {p.mensaje ? <Text style={e.dialogoMensaje}>{p.mensaje}</Text> : null}
+                {p.children}
+              </ScrollView>
+            ) : null}
+            <View style={{ gap: 10, marginTop: 8 }}>
+              <Pildora texto={p.si} tipo={p.peligro ? 'peligro' : (p.tipoSi ?? 'oro')} onPress={p.onSi} />
+              {p.no && p.onNo ? <Pildora texto={p.no} tipo="neutro" onPress={p.onNo} /> : null}
+            </View>
           </View>
         </View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -226,7 +293,7 @@ const e = StyleSheet.create({
     justifyContent: 'center',
   },
   pildoraChica: { minHeight: 44, paddingHorizontal: 18 },
-  pildoraTexto: { fontSize: tam(17), fontWeight: '800' },
+  pildoraTexto: { fontSize: tam(17), fontWeight: '800', textAlign: 'center' },
   campo: {
     backgroundColor: c.campo,
     color: c.texto,
@@ -234,23 +301,30 @@ const e = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 44,
     minWidth: 0,
-    fontSize: tam(16),
+    fontSize: Math.max(16, tam(16)), // con menos de 16, Safari amplía la pantalla al tocar el campo
   },
   titulo: { color: c.texto, fontSize: tam(32), fontWeight: '900', letterSpacing: -0.5 },
   tarjeta: { backgroundColor: c.tarjeta, borderRadius: radio.l, padding: 16, gap: 10, borderWidth: c.oscuro ? 0 : 1, borderColor: c.borde },
   seccion: { color: c.texto, fontSize: tam(20), fontWeight: '900', marginTop: 6 },
-  chip: { paddingHorizontal: 14, minHeight: 40, borderRadius: radio.pildora, justifyContent: 'center', backgroundColor: c.campo },
+  chip: { paddingHorizontal: 14, minHeight: 44, borderRadius: radio.pildora, justifyContent: 'center', backgroundColor: c.campo },
   chipTexto: { color: c.texto, fontSize: tam(14), fontWeight: '700' },
-  segmentos: { flexDirection: 'row', backgroundColor: c.campo, borderRadius: radio.m, padding: 4, gap: 4 },
-  segmento: { flex: 1, minHeight: 40, borderRadius: radio.s, alignItems: 'center', justifyContent: 'center' },
-  segmentoTexto: { color: c.suave, fontSize: tam(15), fontWeight: '800' },
+  segmentos: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: c.campo, borderRadius: radio.m, padding: 4, gap: 4 },
+  segmento: { flexGrow: 1, flexBasis: 'auto', minHeight: 44, borderRadius: radio.s, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segmentoTexto: { color: c.suave, fontSize: tam(15), fontWeight: '800', textAlign: 'center' },
   barra: { width: '100%', backgroundColor: c.campo, borderRadius: radio.pildora, overflow: 'hidden' },
   vacio: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 12 },
   vacioTitulo: { color: c.texto, fontSize: tam(18), fontWeight: '900', textAlign: 'center' },
   vacioTexto: { color: c.suave, fontSize: tam(15), lineHeight: tam(21), textAlign: 'center' },
   aviso: { borderWidth: 1, borderRadius: radio.m, padding: 12, backgroundColor: c.campo },
-  velo: { flex: 1, backgroundColor: c.velo, justifyContent: 'center', padding: 20 },
-  dialogo: { backgroundColor: c.tarjeta, borderRadius: 24, padding: 22, gap: 10, maxWidth: 440, width: '100%', alignSelf: 'center' },
+  pantalla: { flex: 1, backgroundColor: c.fondo },
+  cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  pantallaTitulo: { color: c.texto, fontSize: tam(28), fontWeight: '900', letterSpacing: -0.4 },
+  sobretitulo: { color: c.oro, fontSize: tam(12), fontWeight: '900', letterSpacing: 3 },
+  redondo: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
+  redondoTexto: { color: c.texto, fontSize: tam(20), fontWeight: '900' },
+  velo: { flex: 1, justifyContent: 'center', padding: 16 },
+  dialogo: { backgroundColor: c.tarjeta, borderRadius: 24, padding: 22, gap: 10, maxWidth: 440, maxHeight: '100%', width: '100%', alignSelf: 'center' },
+  dialogoCuerpo: { flexGrow: 0, flexShrink: 1 },
   dialogoTitulo: { color: c.texto, fontSize: tam(22), fontWeight: '900' },
   dialogoMensaje: { color: c.suave, fontSize: tam(16), lineHeight: tam(22) },
 });

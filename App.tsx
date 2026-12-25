@@ -6,7 +6,7 @@ import { fijarPropios } from './src/alimentos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
 import { Datos, Nivel3, Perfil, Rutina, bienvenidaBeta, cargar, cerrarActivo, copiaPreBeta, marcarBienvenidaVista, claveDia, datosIniciales, formatoNum, guardar, iniciarActivo, pesoMaximo, ultimaVez } from './src/datos';
-import { EstadoNube, alCambiarEstado, alFusionarProgreso, borrarCuenta, cargarNube, eligioSinCuenta, guardarNube, nubeActiva, olvidarSincronizacion, sb, sincronizarAhora, usarSinCuenta, usuarioActual, volcarYa } from './src/nube';
+import { EstadoNube, alCambiarEstado, alFusionarProgreso, borrarCuenta, cargarNube, cerrarSesion, eligioSinCuenta, guardarNube, nubeActiva, olvidarSincronizacion, sb, sincronizarAhora, usarSinCuenta, usuarioActual, usuarioGuardado, volcarYa } from './src/nube';
 import { esVacio, esquemaMasNuevo, fusionarDatos, registrarCambios } from './src/fusion';
 import { claveRetirada, conservarDecision, decisionSensaciones, fijarSensaciones, hayRespuestasSinConsentimiento, marcarPermiso, prepararAlEntrar, quitarSensaciones, respuestasGuardadas, sensacionesPermitidas, sinConsentimientoAjeno, sinRespuestasNoPermitidas } from './src/consentimientos';
 import { Cuenta } from './src/Cuenta';
@@ -24,6 +24,7 @@ import { dolorReciente } from './src/adaptacion';
 import { Coach } from './src/Coach';
 import { Comida } from './src/Comida';
 import { Entreno } from './src/Entreno';
+import { RedDeSeguridad } from './src/Fallo';
 import { Progreso } from './src/Progreso';
 import { TarjetaAtleta } from './src/Atleta';
 import { ResumenSensaciones, SensacionTrasEntreno } from './src/Dificultad';
@@ -39,6 +40,14 @@ const DUENO = 'mi-gym:dueno';
 type Resumen = { id: string; minutos: number; series: number; kilos: number; records: string[] };
 
 export default function App() {
+  return (
+    <RedDeSeguridad>
+      <Forja />
+    </RedDeSeguridad>
+  );
+}
+
+function Forja() {
   const [datos, setDatosCrudo] = useState<Datos | null>(null);
   // Todo cambio que hace la persona pasa por aquí: se anota qué cambió (marcas y lápidas, ver fusion.ts) para poder
   // fusionar con otros dispositivos sin perder nada. Lo que llega de fuera (nube, otro dispositivo) usa `setDatosCrudo`.
@@ -58,15 +67,23 @@ export default function App() {
   const [pestana, setPestana] = useState<'coach' | 'rutinas' | 'comida' | 'arena' | 'progreso'>('coach');
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [usuario, setUsuario] = useState<User | null>(null);
+  const [salida, setSalida] = useState<null | 'guardando' | 'sin-guardar'>(null); // cerrando sesión
   const [pantallaCuenta, setPantallaCuenta] = useState<null | 'entrar' | 'registro' | 'nueva'>(null);
   // Código de un enlace de invitación (?amigo=FORJA-XXXXXX) pendiente de aceptar.
   const [invitacion, setInvitacion] = useState<string | null>(null);
   const [estadoNube, setEstadoNube] = useState<EstadoNube>('guardado');
   const [animo, setAnimo] = useState<{ rutina: Rutina; sueno: Nivel3; energia: Nivel3 } | null>(null);
 
+  // Cada entrada (o salida) de una cuenta tiene su número: si mientras se esperaba a la nube se cerró la sesión o entró otra
+  // persona, lo que llegue tarde se descarta y no se mezcla.
+  const turno = useRef(0);
+
   // Al entrar, los datos de este dispositivo y los de la nube se FUSIONAN (nada se pierde de ninguno). Si el dispositivo
   // tenía datos de OTRA cuenta, no se mezclan: se pregunta si importarlos.
-  const entrar = async (u: User) => {
+  //   · `enPantalla`: lo de este dispositivo ya se está usando (ver el arranque); se fusiona con lo que haya en ese momento.
+  //   · `sinRed`: no se ha podido comprobar la sesión; se sigue con lo de este dispositivo y se sincronizará al volver la red.
+  const entrar = async (u: User, { enPantalla = false, sinRed = false } = {}) => {
+    const mio = ++turno.current;
     setPantallaCuenta(null);
     setDecidiendoSens(true);
     setUsuario(u);
@@ -74,53 +91,63 @@ export default function App() {
     const local = await cargar();
     const dueno = await AsyncStorage.getItem(DUENO);
     const propios = !dueno || dueno === u.id;
-    const nube = await cargarNube(u.id);
-    const ofrecer = !propios && !esVacio(local) ? local : null;
-    let final: Datos;
-    let subirAhora = false;
-    if (nube === 'error') {
-      setEstadoNube('sin-conexion');
-      final = propios ? local : datosIniciales();
-    } else if (nube) {
-      if (esquemaMasNuevo(nube)) {
-        // La nube tiene datos de una versión más nueva de FORJA: no se toca nada hasta que actualices la app.
-        setEstadoNube('version-antigua');
-        final = propios ? local : datosIniciales();
-      } else {
-        const base: Datos = { ...datosIniciales(), ...nube, activo: propios ? local.activo : null };
-        final = propios && !esVacio(local) ? fusionarDatos(base, local) : base;
-        // La apariencia elegida en otro dispositivo se aplica aquí también.
-        const ap = nube.ajustes?.apariencia;
-        if (ap && !mismaApariencia(ap, apariencia)) guardarApariencia(ap);
-      }
-    } else {
-      final = propios ? local : datosIniciales();
-      subirAhora = true;
-    }
+    const leida = sinRed ? 'error' : await cargarNube(u.id);
     // Consentimiento de «cómo ha ido / me dolió algo»: con cuenta, sin consentimiento no puede haber respuestas guardadas ni subirse.
     const retirada = Number(await AsyncStorage.getItem(claveRetirada(u.id)).catch(() => null));
-    let d = prepararAlEntrar(final, { local, propios, nubeLeida: nube !== 'error' && !(nube && esquemaMasNuevo(nube)), metadatos: u.user_metadata, retirada });
-    if (hayRespuestasSinConsentimiento(d, true)) {
-      const n = respuestasGuardadas(d);
-      const activar = await new Promise<boolean>((resolver) => setPreguntaSens({ n, resolver }));
-      d = activar ? fijarSensaciones(d, true) : quitarSensaciones(fijarSensaciones(d, false));
+    if (turno.current !== mio) return;
+    const masNueva = !!leida && leida !== 'error' && esquemaMasNuevo(leida);
+    // Sin leer la nube, o si es de una versión más nueva de FORJA, no se toca nada de la cuenta hasta poder hacerlo.
+    if (leida === 'error') setEstadoNube('sin-conexion');
+    else if (masNueva) setEstadoNube('version-antigua');
+    const nube = leida === 'error' || masNueva ? null : leida;
+    const ahora = Date.now();
+    const unir = (l: Datos): Datos => {
+      if (!nube) return propios ? l : datosIniciales();
+      const base: Datos = { ...datosIniciales(), ...nube, activo: propios ? l.activo : null };
+      return propios && !esVacio(l) ? fusionarDatos(base, l) : base;
+    };
+    const preparar = (l: Datos, x: Datos) => prepararAlEntrar(x, { local: l, propios, nubeLeida: leida !== 'error' && !masNueva, metadatos: u.user_metadata, retirada });
+    const listo = preparar(local, unir(local));
+    let activar: boolean | null = null;
+    if (hayRespuestasSinConsentimiento(listo, true)) {
+      const n = respuestasGuardadas(listo);
+      activar = await new Promise<boolean>((resolver) => setPreguntaSens({ n, resolver }));
+      if (turno.current !== mio) return;
     }
-    if (d !== final) d = registrarCambios(final, d);
-    setDatosCrudo(d);
-    if (subirAhora) guardarNube(u.id, d);
-    setDecidiendoSens(false);
-    if (ofrecer) setImportar(ofrecer);
+    // Se une con lo que haya en pantalla en este instante: si la persona ya estaba usando la app, lo que hizo mientras tanto cuenta.
+    setDatosCrudo((actual) => {
+      const l = enPantalla && actual ? actual : local;
+      const final = unir(l);
+      let d = preparar(l, final);
+      if (activar !== null) d = activar ? fijarSensaciones(d, true, ahora) : quitarSensaciones(fijarSensaciones(d, false, ahora));
+      return d === final ? d : registrarCambios(final, d, ahora);
+    });
+    // La apariencia elegida en otro dispositivo se aplica aquí también (la más reciente de las dos).
+    const ap = nube ? listo.ajustes?.apariencia : null;
+    if (ap && !mismaApariencia(ap, apariencia)) guardarApariencia(ap);
+    setDecidiendoSens(false); // a partir de aquí el efecto de guardado sube los datos (también los de una cuenta recién creada)
+    if (!propios && !esVacio(local)) setImportar(local);
     await AsyncStorage.setItem(DUENO, u.id);
     await usarSinCuenta(false);
   };
 
-  const salir = async (borrar = false) => {
-    // Lo último que hiciste (y tu progreso) se sube antes de cerrar la sesión: al volver a entrar sigue ahí.
-    if (!borrar) await volcarYa().catch(() => {});
+  const salir = async (borrar = false, aunqueSePierda = false) => {
     if (borrar) {
       if (!(await borrarCuenta())) return false;
       if (usuario) await AsyncStorage.removeItem(claveRetirada(usuario.id)).catch(() => {});
-    } else await sb?.auth.signOut();
+    } else {
+      // Lo último que hiciste (y tu progreso) se sube antes de cerrar la sesión: al volver a entrar sigue ahí. Si no se puede,
+      // no se cierra sin más (los datos de este dispositivo se vacían): se avisa y decides tú.
+      setSalida('guardando');
+      const guardado = aunqueSePierda || (!decidiendoSens && (await volcarYa().catch(() => false)));
+      if (!guardado) {
+        setSalida('sin-guardar');
+        return false;
+      }
+      await cerrarSesion();
+      setSalida(null);
+    }
+    turno.current++;
     await AsyncStorage.removeItem(DUENO);
     iniciarCola(null);
     olvidarSincronizacion();
@@ -138,10 +165,28 @@ export default function App() {
       const inv = nubeActiva && !DEMO ? await capturarInvitacion() : null;
       setInvitacion(inv);
       if (inv) setPestana('arena');
-      const u = nubeActiva ? await usuarioActual() : null;
-      if (u) return entrar(u);
       const local = await cargar();
-      setDatosCrudo(DEMO && !local.perfil ? datosDemo() : local);
+      // Con la sesión iniciada, lo de este dispositivo se enseña al instante, haya red o no. La nube se incorpora después, y hasta
+      // entonces (`decidiendoSens`) no se sube nada.
+      const guardado = nubeActiva ? await usuarioGuardado() : null;
+      const enPantalla = !!guardado && !esVacio(local) && (await AsyncStorage.getItem(DUENO)) === guardado.id;
+      if (enPantalla) {
+        setDecidiendoSens(true);
+        setUsuario(guardado);
+        setEstadoNube('guardando');
+        setDatosCrudo(local);
+      }
+      const alEmpezar = turno.current;
+      const u = nubeActiva ? await usuarioActual() : null;
+      if (turno.current !== alEmpezar) return; // mientras tanto se cerró la sesión o se entró a mano
+      if (u) return entrar(u, { enPantalla });
+      if (enPantalla) {
+        // Sigue habiendo sesión pero no se pudo renovar: falta red, no la cuenta. Si el servidor la rechazó, ya no está guardada.
+        if (await usuarioGuardado()) return entrar(guardado, { enPantalla, sinRed: true });
+        setUsuario(null);
+        setDecidiendoSens(false);
+      }
+      if (!enPantalla) setDatosCrudo(DEMO && !local.perfil ? datosDemo() : local);
       // Quien llega con una invitación casi siempre es nuevo: se le propone crear la cuenta.
       if (nubeActiva && !DEMO && (inv || !(await eligioSinCuenta()))) setPantallaCuenta(inv ? 'registro' : 'entrar');
     })();
@@ -481,6 +526,16 @@ export default function App() {
         />
       ) : null}
       {dialogoSens}
+      {salida === 'sin-guardar' ? (
+        <Dialogo
+          titulo="Hay cambios sin guardar en tu cuenta"
+          mensaje="Ahora mismo no hay conexión con la nube. Si cierras la sesión, los datos se quitan de este dispositivo y lo último que has registrado se perdería. Lo más seguro es esperar a tener conexión y cerrarla entonces."
+          si="Seguir con la sesión abierta"
+          no="Cerrar y perder lo último"
+          onSi={() => setSalida(null)}
+          onNo={() => void salir(false, true)}
+        />
+      ) : null}
       {importar ? (
         <Dialogo
           titulo="Datos de otra cuenta en este dispositivo"
