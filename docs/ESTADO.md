@@ -16,6 +16,10 @@ La versión publicada es la `1.0.0-beta.1` (rama `main`). La `1.0.0-beta.2` est�
 - **Seguridad de la página**: política de contenido, huella en el lector de tickets y permisos mínimos al publicar.
 - **Pruebas**: las de navegador se lanzan con un comando y se pasan solas en GitHub.
 
+## La web publicada
+
+Comprobada el 2026-12-26, solo leyendo: https://forjagym.app sirve la `1.0.0-beta.1` compilada el 2026-12-03, abre sin errores y se puede entrar sin cuenta. No se han creado cuentas de prueba en producción.
+
 ## Cómo publicarla
 
 1. El titular la prueba (abajo) y da por buenas las reglas de cálculo que cambian.
@@ -56,6 +60,7 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 - [ ] Decidir si «Cerrar sesión» debe cerrarla en todos los dispositivos (como ahora) o solo en ese.
 - [ ] Captcha: la web ya lo admite (variable `EXPO_PUBLIC_CAPTCHA_SITEKEY`), falta crear la clave. Los pasos y su orden están en el `README.md`.
 - [ ] Completar el nombre del titular en `NOTICE.md` y hacer revisar los textos legales.
+- [ ] Las notas privadas que se le entregaron el 2026-12-26 (no están aquí porque este repositorio es público).
 - [ ] Copias de seguridad de la base de datos: están preparadas en un repositorio privado aparte, con el calendario desactivado.
 - [ ] Traer al repositorio la documentación que solo está en su ordenador, quitando antes los datos personales.
 
