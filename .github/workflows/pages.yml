@@ -5,8 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -28,12 +26,18 @@ jobs:
           # Titular y contacto de los textos legales: se leen de las variables del repositorio (no se escriben aquí).
           EXPO_PUBLIC_TITULAR: ${{ vars.EXPO_PUBLIC_TITULAR }}
           EXPO_PUBLIC_CORREO_CONTACTO: ${{ vars.EXPO_PUBLIC_CORREO_CONTACTO }}
+          # Captcha (Cloudflare Turnstile): site key pública. Sin la variable, la web sale sin captcha, como hasta ahora.
+          EXPO_PUBLIC_CAPTCHA_SITEKEY: ${{ vars.EXPO_PUBLIC_CAPTCHA_SITEKEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Solo el paso que publica puede publicar: el que instala dependencias y compila, no.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -1,0 +1,53 @@
+name: Pruebas
+# Revisión automática de cada cambio en desarrollo (y de cualquier propuesta para main). No publica nada ni usa claves.
+on:
+  push:
+    branches: [desarrollo]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  codigo:
+    name: Código, unidades y base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: supabase/pruebas
+      - run: npm run comprobar
+      - run: npm run pruebas
+      - run: npm run pruebas:sql
+  navegador:
+    name: Navegador (web compilada y nube simulada)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: supabase/pruebas
+      - run: npm run pruebas:web
+        env:
+          FORJA_PRUEBA_A_LA_VEZ: '3'
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registros-y-capturas
+          path: |
+            dist-pruebas/*.log
+            dist-pruebas/*/*.png
+          retention-days: 7

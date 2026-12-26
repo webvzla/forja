@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { datosIniciales } from '../../src/datos.ts';
 import { fusionarProgreso } from '../../src/sincronizacion.ts';
 import { calcularXp } from '../../src/xp.ts';
+import { NOVEDADES, VERSION } from '../../src/version.ts';
 import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
 const salida = process.argv[2] ?? '.';
@@ -137,12 +138,12 @@ try {
   prueba('la cabecera de Coach lleva la etiqueta BETA', await A.visible('BETA'));
   await A.clic('Ajustes y apariencia', 0, true);
   t = await A.texto();
-  prueba('Ajustes muestra la versión de la beta y el aviso de versión de pruebas', /FORJA BETA/.test(t) && /Versión 1\.0\.0-beta\.1/.test(t) && /versión de pruebas/.test(t));
+  prueba('Ajustes muestra la versión de la beta y el aviso de versión de pruebas', /FORJA BETA/.test(t) && t.includes(`Versión ${VERSION}`) && /versión de pruebas/.test(t));
   prueba('hay novedades sin ver (aviso 🔔) y enlaces de términos y privacidad', /🔔 Qué hay de nuevo/.test(t) && /Términos de uso/.test(t) && /Privacidad: qué se guarda/.test(t));
   prueba('sin datos previos no aparece la copia previa a la beta', !/copia previa a la beta/i.test(t));
   prueba('las ilustraciones de Academy conservan su atribución (CC BY-SA, Everkinetic) y el texto ya no habla de ilustraciones propias', /Everkinetic/.test(t) && /CC BY-SA 4\.0/.test(t) && !/6 con ilustraciones propias/.test(t));
   await A.clic('🔔 Qué hay de nuevo');
-  prueba('«Qué hay de nuevo» enseña la entrada de esta versión', /FORJA BETA llega/.test(await A.texto()) && /1\.0\.0-beta\.1 · 2026-11-18/.test(await A.texto()));
+  prueba('«Qué hay de nuevo» enseña la entrada de esta versión', (await A.texto()).includes(`${VERSION} · ${NOVEDADES[0].fecha}`) && (await A.texto()).includes(NOVEDADES[0].titulo) && /FORJA BETA llega/.test(await A.texto()) && /1\.0\.0-beta\.1 · 2026-11-18/.test(await A.texto()));
   await A.clic('Cerrar novedades', 0, true);
   prueba('al verlas, el aviso 🔔 desaparece', /Qué hay de nuevo/.test(await A.texto()) && !/🔔 Qué hay de nuevo/.test(await A.texto()));
   await A.clic('💬 Ayuda y opiniones');
@@ -151,7 +152,7 @@ try {
   prueba('sin cuenta no se puede enviar directamente, pero se puede copiar el mensaje', /Enviar \(necesita cuenta\)/.test(t) && /Copiar el mensaje/.test(t));
   await A.rellenar('Tu mensaje', 'Al terminar el entreno la pantalla se queda en blanco un segundo');
   const previa1 = await A.texto();
-  prueba('lo que se enviaría es solo técnico y claro: versión, cuenta, pantalla y navegador (sin email, sin JSON y sin datos de entreno)', /Versión de FORJA: 1\.0\.0-beta\.1/.test(previa1) && /Cuenta: Sin cuenta/.test(previa1) && /Tamaño de pantalla: \d+ × \d+ píxeles/.test(previa1) && !/[{}]|"version"/.test(previa1.slice(previa1.toLowerCase().indexOf('qué se envía'))) && !/Entrenos registrados|@/.test(previa1.slice(previa1.toLowerCase().indexOf('qué se envía'))), previa1.slice(previa1.toLowerCase().indexOf('qué se envía'), previa1.toLowerCase().indexOf('qué se envía') + 300));
+  prueba('lo que se enviaría es solo técnico y claro: versión, cuenta, pantalla y navegador (sin email, sin JSON y sin datos de entreno)', previa1.includes(`Versión de FORJA: ${VERSION}`) && /Cuenta: Sin cuenta/.test(previa1) && /Tamaño de pantalla: \d+ × \d+ píxeles/.test(previa1) && !/[{}]|"version"/.test(previa1.slice(previa1.toLowerCase().indexOf('qué se envía'))) && !/Entrenos registrados|@/.test(previa1.slice(previa1.toLowerCase().indexOf('qué se envía'))), previa1.slice(previa1.toLowerCase().indexOf('qué se envía'), previa1.toLowerCase().indexOf('qué se envía') + 300));
   await A.clic('Incluir un resumen de mis datos', 0, true);
   const previa2 = await A.texto();
   prueba('al marcar «incluir un resumen» se ve exactamente qué datos irían (nº de entrenos, último entreno, objetivo, nivel, dificultad)', /Entrenos registrados: 1/.test(previa2) && /Dificultad: /.test(previa2) && /Último entreno: /.test(previa2) && !/sensaci|dolor/i.test(previa2.slice(previa2.indexOf('Entrenos registrados'))) && !/@/.test(previa2.slice(previa2.toLowerCase().indexOf('qué se envía'))), previa2.slice(previa2.indexOf('Entrenos registrados'), previa2.indexOf('Entrenos registrados') + 200));

@@ -11,6 +11,8 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
+const VERSION = JSON.parse(readFileSync('app.json', 'utf8')).expo.version;
+
 const API = process.env.FORJA_PRUEBA_API ?? 'http://127.0.0.1:54321';
 const WEB = process.env.FORJA_PRUEBA_WEB ? `${process.env.FORJA_PRUEBA_WEB}/forja/` : 'http://127.0.0.1:5189/forja/';
 const salida = process.argv[2] ?? '.';
@@ -195,7 +197,7 @@ try {
   await espera(2500);
   prueba('se confirma el envío', /Lo hemos recibido/.test(await B.texto()));
   const op = await sql(`select tipo, version, tecnico, datos, estado, user_id from public.beta_opiniones`);
-  prueba('queda guardada con versión, datos técnicos y sin resumen de datos ni email', op.length === 1 && op[0].tipo === 'error' && op[0].version === '1.0.0-beta.1' && op[0].tecnico?.modo === 'con-cuenta' && op[0].datos === null && op[0].estado === 'nueva' && !JSON.stringify(op).includes('@'), op);
+  prueba('queda guardada con versión, datos técnicos y sin resumen de datos ni email', op.length === 1 && op[0].tipo === 'error' && op[0].version === VERSION && op[0].tecnico?.modo === 'con-cuenta' && op[0].datos === null && op[0].estado === 'nueva' && !JSON.stringify(op).includes('@'), op);
   // Segunda opinión: las estrellas de «Valorar» no viajan si se cambia de tipo, y el resumen opcional no lleva sensaciones ni dolor.
   await B.clic('Cerrar', 0);
   await B.clic('💬 Ayuda y opiniones');
@@ -216,11 +218,11 @@ try {
   // ============ Versión nueva ============
   if (versionJson) {
     console.log('Aviso de versión nueva');
-    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.2', minima: '1.0.0-beta.1' }));
+    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.98', minima: VERSION }));
     await A.avisarVueltaALaApp();
     await espera(1500);
     prueba('con una versión más nueva publicada aparece «Hay una versión nueva» con el botón Actualizar', /Hay una versión nueva de FORJA BETA/.test(await A.texto()) && (await A.visible('Actualizar')));
-    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.3', minima: '1.0.0-beta.2' }));
+    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.99', minima: '1.0.0-beta.98' }));
     await A.avisarVueltaALaApp();
     await espera(1500);
     prueba('si la versión mínima es mayor, avisa de que ésta ya no es compatible', /ya no es compatible/.test(await A.texto()));

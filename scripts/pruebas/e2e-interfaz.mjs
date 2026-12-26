@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 
 import { datosDemo } from '../../src/demo.ts';
+import { VERSION } from '../../src/version.ts';
 import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
 const salida = process.argv[2] ?? '.';
@@ -101,7 +102,7 @@ async function recorrer(nombre, ancho, alto, movil) {
   try {
     await A.ir(1500);
     const datos = datosPrueba();
-    await A.js(`localStorage.setItem('mi-gym:v1', ${JSON.stringify(JSON.stringify(datos))}); localStorage.setItem('mi-gym:beta-v1', JSON.stringify({v:1,fecha:Date.now(),conDatos:false,visto:true})); localStorage.setItem('mi-gym:novedades-vista','1.0.0-beta.1'); true`);
+    await A.js(`localStorage.setItem('mi-gym:v1', ${JSON.stringify(JSON.stringify(datos))}); localStorage.setItem('mi-gym:beta-v1', JSON.stringify({v:1,fecha:Date.now(),conDatos:false,visto:true})); localStorage.setItem('mi-gym:novedades-vista',${JSON.stringify(VERSION)}); true`);
     await A.ir(3500);
     prueba('arranca con los datos de prueba', await A.esperar(/Tu coach|Coach/, 90000));
     for (const t of PESTANAS) {
@@ -132,7 +133,7 @@ async function recorrer(nombre, ancho, alto, movil) {
     await A.clic('Ajustes y apariencia', 0, true);
     await A.clic('💬 Ayuda y opiniones');
     let t = await A.texto();
-    prueba('muestra «Qué se envía contigo» con datos técnicos legibles', /Qué se envía contigo/i.test(t) && /Versión de FORJA: 1\.0\.0-beta\.1/.test(t) && /Cuenta: Sin cuenta/.test(t) && /Tamaño de pantalla: \d+ × \d+ píxeles/.test(t) && /Navegador y sistema: Chrome \d+ · /.test(t), t.slice(t.toLowerCase().indexOf('qué se envía'), t.toLowerCase().indexOf('qué se envía') + 400));
+    prueba('muestra «Qué se envía contigo» con datos técnicos legibles', /Qué se envía contigo/i.test(t) && t.includes(`Versión de FORJA: ${VERSION}`) && /Cuenta: Sin cuenta/.test(t) && /Tamaño de pantalla: \d+ × \d+ píxeles/.test(t) && /Navegador y sistema: Chrome \d+ · /.test(t), t.slice(t.toLowerCase().indexOf('qué se envía'), t.toLowerCase().indexOf('qué se envía') + 400));
     prueba('NO enseña JSON ni llaves ni comillas técnicas', !/[{}]/.test(t.slice(t.toLowerCase().indexOf('qué se envía'))) && !/"version"|"modo"|"pantalla"|"sistema"/.test(t));
     const mono = await A.js(`[...document.querySelectorAll('body *')].filter(e=>/monospace|courier/i.test(getComputedStyle(e).fontFamily)&&e.children.length===0&&e.textContent.trim()).length`);
     prueba('no hay texto en formato de código', mono === 0, mono);

@@ -126,15 +126,17 @@ test('sin consentimiento el motor de sugerencias ve cero respuestas y cae en su 
 });
 
 test('REGLAS INTACTAS: las fórmulas, niveles, XP, adaptación, misiones y Arena son byte a byte las aceptadas (huella)', () => {
+  // Cambiar una huella es dar por buenas unas reglas nuevas. Última vez: 2026-12-25, correcciones explicadas en docs/DECISIONES.md
+  // («Reglas de cálculo que cambian»), pendientes de que el titular las valide antes de publicar.
   const huellas = {
     'adaptacion.ts': '301d71795efa034174c630a3b83182f64fdd91c8d0d1271440b3458271d24bd3',
-    'reglas.ts': '231553d7acb6ef0944ce592f764b725941e728fc7dcbc17a4409b2c61d9c0489',
+    'reglas.ts': '45831ae477c8ccbca733a04a2bdeb0e95ca5af7588478e5a9853bab81b9a14c1',
     'niveles.ts': 'f097b6dfdb0ae26758b8d5fabbdcf588015195cd2453d04865bebe94603ca8a0',
-    'xp.ts': '6c76b9c5262d8b7cef9471d4630af1396ff5027a0df2777741aff15e357c70ad',
+    'xp.ts': 'e012486f9e82fc9312c4eb2d9cad69ac1130e257c7ede8f4fbcf605517d3167d',
     'misiones.ts': '377cbef436beaec9eabd0d3d8eeb08261da4ece6381ad4760e85d714b04e6841',
-    'atributos.ts': '96a4bb200ca6a589bc9e38a92f13f075cbab70a05b3921b9991bd67e07e1f9e2',
-    'competicion.ts': '5b70e7766593b80a897dcf21aca10e41a7a95632f9ca2c16fbcb888e2ab64ed8',
-    'servidorArena.ts': 'b03e6a202317f2cdffa77b7f5ea00ad1b9c1e3b0cace706dff481e0dde6477a7',
+    'atributos.ts': 'b1b07dc5ab126222eb9f2bed57504e643c8037cf465b58297441ab7b0d005f5b',
+    'competicion.ts': '7ba0d6eaa4042e8ba0e608abc7f355eb7327e5e57e6dbff9f819e491afab5070',
+    'servidorArena.ts': '18c9cba6bacc70f02ffe9be84b61605a52ff5494bab0d58bd2a6b7ddb7520887',
   };
   for (const [f, h] of Object.entries(huellas)) assert.equal(createHash('sha256').update(readFileSync(new URL(`../../src/${f}`, import.meta.url))).digest('hex'), h, `${f} no debe cambiar`);
 });

@@ -11,7 +11,7 @@ import { aplicarCambioDificultad, dolorReciente, mantenerDificultad, recomendar 
 import { datosIniciales, dificultadDe, dificultadPorDefecto } from '../../src/datos.ts';
 import { misionesHoy } from '../../src/misiones.ts';
 import { fijarDificultad, requiereElegirDificultad } from '../../src/niveles.ts';
-import { ajustarPlan, generarPlan, planCambia, reajustarPlan, rutinasTrasRehacer } from '../../src/reglas.ts';
+import { ajustarPlan, generarPlan, planCambia, reajustarPlan, referenciaSerie, rutinasTrasRehacer } from '../../src/reglas.ts';
 import { lunesDeSemana } from '../../src/xp.ts';
 
 const DIA = 86400000;
@@ -143,7 +143,18 @@ test('2 · ningún texto nuevo diagnostica, y el consejo del dolor está en todo
   assert.ok(app.includes("dolorReciente(datos)\n              ? 'Marcaste molestias hace poco. Si hoy te duele algo, no entrenes con dolor: descansa."), '«¿Cómo estás hoy?» ya no anima con dolor');
   assert.ok(app.includes('prudente={dolorReciente(datos)}'));
   const ent = fuente('src/Entreno.tsx');
-  assert.equal((ent.match(/!p\.prudente/g) ?? []).length, 4, 'ni se rellenan ni se muestran subidas de peso o repeticiones');
+  assert.equal((ent.match(/!p\.prudente/g) ?? []).length, 2, 'no se muestran subidas de peso ni de repeticiones');
+  assert.match(ent, /referenciaSerie\([^;]*p\.sesiones, p\.prudente\)/, 'y lo que se ve en gris también es prudente');
+  assert.ok(app.includes('referenciaSerie(activo, x, serie, datos.sesiones, prudente)'), 'y lo que se guarda');
+  // Con sesiones que harían subir, tras marcar dolor se propone lo mismo que la última vez.
+  const serie = (peso, reps) => Array.from({ length: 3 }, () => ({ peso, reps }));
+  const ejercicio = { nombre: 'Press de banca', objetivo: 8, repsMax: null, descanso: null, series: [] };
+  const enCasa = { ...ejercicio, nombre: 'Flexiones', objetivo: 10 };
+  const sesiones = [{ ...sesion(Date.now() - DIA), ejercicios: [{ nombre: 'Press de banca', series: serie(60, 12) }, { nombre: 'Flexiones', series: serie(0, 12) }] }];
+  const a = { rutinaNombre: 'x', inicio: Date.now(), finDescanso: null, ejercicios: [ejercicio, enCasa] };
+  assert.notEqual(referenciaSerie(a, ejercicio, 0, sesiones, false).peso, '60', 'sin dolor sí propone subir (si no, la prueba no prueba nada)');
+  assert.deepEqual(referenciaSerie(a, ejercicio, 0, sesiones, true), { peso: '60', reps: '12' });
+  assert.deepEqual(referenciaSerie(a, enCasa, 0, sesiones, true), { peso: '0', reps: '12' });
   assert.ok(fuente('src/Coach.tsx').includes('no te propongo subir pesos ni repeticiones'));
   assert.ok(fuente('src/Dificultad.tsx').includes('No entrenes con dolor'));
 });

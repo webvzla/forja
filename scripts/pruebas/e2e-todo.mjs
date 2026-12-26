@@ -34,6 +34,7 @@ const BATERIAS = [
   ['retirada', 'simulado', () => ['R1,R2,R3'], 'retirada-1'],
   ['retirada', 'simulado', () => ['R4,R5,R6'], 'retirada-2'],
   ['sin-cobertura', 'simulado'],
+  ['robustez', 'simulado'],
   ['fase2', 'simulado'],
   ['consentimiento', 'simulado'],
   ['dispositivos', 'simulado', (dist) => [dist]],
@@ -44,13 +45,25 @@ const BATERIAS = [
   ['primer-uso', 'sincuenta', (_d, puerto) => [String(puerto)]],
 ].map(([guion, variante, extra, nombre = guion], i) => ({ guion, variante, extra: extra ?? (() => []), nombre, web: 15200 + i, api: 55400 + i, cdp: 19000 + i * 50 }));
 
+// Cada proceso va en su propio grupo: al acabar (o al interrumpir esto) se cierra el grupo entero. Si no, una batería que se corta a
+// medias deja su Chrome abierto y la siguiente se conecta a ese Chrome viejo, con fallos que no tienen explicación.
+const enWindows = process.platform === 'win32';
+const vivos = new Set();
+const cerrarGrupo = (p) => {
+  vivos.delete(p);
+  try { if (enWindows) p.kill(); else process.kill(-p.pid, 'SIGKILL'); } catch { /* ya no queda nada */ }
+};
+const lanzar = (cmd, a, opciones) => { const p = spawn(cmd, a, { cwd: RAIZ, detached: !enWindows, ...opciones }); vivos.add(p); return p; };
+process.on('exit', () => { for (const p of vivos) cerrarGrupo(p); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
+
 const correr = (cmd, a, opciones, registro) =>
   new Promise((r) => {
-    const p = spawn(cmd, a, { cwd: RAIZ, ...opciones, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = lanzar(cmd, a, { ...opciones, stdio: ['ignore', 'pipe', 'pipe'] });
     const f = createWriteStream(registro);
     let texto = '';
     for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { texto += d; f.write(d); });
-    p.on('close', (codigo) => { f.end(); r({ codigo, texto }); });
+    p.on('close', (codigo) => { cerrarGrupo(p); f.end(); r({ codigo, texto }); });
   });
 
 async function compilar(variante) {
@@ -82,18 +95,22 @@ function servir(dist, { web: puerto, api, guion }) {
       if (!f.startsWith(dist) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); return res.end('no'); }
       res.writeHead(200, { 'Content-Type': MIME[extname(f)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
       const cuerpo = readFileSync(f);
-      res.end(extname(f) === '.js' ? cuerpo.toString('utf8').replaceAll(`127.0.0.1:${PUERTO_SIMULADO}`, `127.0.0.1:${api}`) : cuerpo);
+      res.end(['.js', '.html'].includes(extname(f)) ? cuerpo.toString('utf8').replaceAll(`127.0.0.1:${PUERTO_SIMULADO}`, `127.0.0.1:${api}`) : cuerpo);
     }).listen(puerto, () => r(s));
   });
 }
 
 async function simulado(puerto) {
-  const p = spawn(process.execPath, ['supabase/pruebas/servidor-simulado.mjs', String(puerto)], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'inherit'] });
+  const p = lanzar(process.execPath, ['supabase/pruebas/servidor-simulado.mjs', String(puerto)], { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((r, mal) => { p.stdout.once('data', r); p.once('exit', () => mal(new Error('no arranca el Supabase simulado: ¿has hecho `npm ci` en supabase/pruebas?'))); });
   return p;
 }
 
+// Un puerto ocupado por otra ejecución mezclaría las dos: mejor parar y decirlo.
+const libre = (puerto) => new Promise((r) => { const s = createServer().once('error', () => r(false)).listen(puerto, '127.0.0.1', () => s.close(() => r(true))); });
+
 async function ejecutar(b, dist) {
+  for (const puerto of [b.web, b.api, b.cdp]) if (!(await libre(puerto))) { console.log(`✗ ${b.nombre}: el puerto ${puerto} está ocupado. ¿Hay otras pruebas en marcha?`); return { bien: 0, mal: 1 }; }
   const salida = join(TRABAJO, b.nombre);
   rmSync(salida, { recursive: true, force: true });
   mkdirSync(salida, { recursive: true });
@@ -105,7 +122,7 @@ async function ejecutar(b, dist) {
   const t0 = Date.now();
   const env = { ...process.env, CHROME, FORJA_PRUEBA_WEB: `http://127.0.0.1:${b.web}`, FORJA_PRUEBA_API: `http://127.0.0.1:${b.api}`, FORJA_PRUEBA_CDP: String(b.cdp) };
   const r = await correr(process.execPath, ['--import', './scripts/pruebas/registrar.mjs', `scripts/pruebas/e2e-${b.guion}.mjs`, salida, ...b.extra(web, b.web)], { env }, join(TRABAJO, `${b.nombre}.log`));
-  nube?.kill();
+  if (nube) cerrarGrupo(nube);
   s.closeAllConnections();
   s.close();
   const bien = (r.texto.match(/^\s*✓/gm) ?? []).length;
