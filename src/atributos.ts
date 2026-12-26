@@ -3,7 +3,7 @@
 // Cada atributo muestra una cifra REAL con su unidad (nada de notas inventadas) y solo aparece cuando
 // hay datos suficientes; si no, dice qué falta. «Recuperación» no se muestra todavía (Fase 3).
 import { Datos, claveDia, mismoEjercicio, pesoMaximo } from './datos';
-import { nutricion, patronDe } from './reglas';
+import { nutricion, patronDe, sumarDias } from './reglas';
 import { EstadoXp, lunesDeSemana } from './xp';
 
 const DIA = 86400000;
@@ -127,7 +127,7 @@ function nutricionAtributo(d: Datos, ahora: number): Atributo {
   const meta = nutricion(d.perfil).proteina;
   let registrados = 0, cumplidos = 0;
   for (let i = 1; i <= 28; i++) {
-    const lista = d.comida[claveDia(ahora - i * DIA)] ?? [];
+    const lista = d.comida[claveDia(sumarDias(ahora, -i))] ?? [];
     if (!lista.length) continue;
     registrados++;
     if (lista.reduce((a, x) => a + x.proteina, 0) >= meta) cumplidos++;

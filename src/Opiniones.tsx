@@ -3,14 +3,14 @@
 // `beta_opiniones` (función `enviar_opinion`, ver supabase/migrations). Sin cuenta, o si falla, se puede enviar por correo
 // o copiar el mensaje. NUNCA se adjuntan datos de entreno sin que la persona lo marque, y ve lo que se envía.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ADJUNTO_MAX_BYTES, BUCKET_ADJUNTOS, ErrorCaptura, ENTRADA_MAX_BYTES, MAX_CAPTURAS_POR_PERSONA, TIPOS_ADJUNTO, formatoBytes, limpiarImagen, mensajeErrorSubida, rutaAdjunto, tieneMetadatos, uuidNuevo, validarEntrada } from './adjuntos';
 import { Datos } from './datos';
 import { CORREO_CONTACTO } from './legal';
 import { sb, usuarioActual } from './nube';
 import { datosTecnicos, lineasResumen, lineasTecnicas, resumenDatos, textoCorreo } from './opinionesDatos';
-import { Aviso, Campo, Chip, Pildora, Seccion, Tarjeta, c, tam } from './ui';
+import { Aviso, Campo, Chip, Pantalla, Pildora, Seccion, Tarjeta, c, tam } from './ui';
 import { NOMBRE_APP, VERSION } from './version';
 
 export type TipoOpinion = 'error' | 'entreno' | 'sugerencia' | 'valoracion';
@@ -26,7 +26,7 @@ function Estrellas({ valor, onCambio }: { valor: number; onCambio: (n: number) =
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Valoración">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable key={n} accessibilityRole="radio" accessibilityState={{ checked: valor === n }} accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} onPress={() => onCambio(valor === n ? 0 : n)} hitSlop={6}>
+        <Pressable key={n} accessibilityRole="radio" aria-checked={valor === n} accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} onPress={() => onCambio(valor === n ? 0 : n)} hitSlop={6}>
           <Text style={{ fontSize: tam(32), color: n <= valor ? c.oro : c.borde }}>{n <= valor ? '★' : '☆'}</Text>
         </Pressable>
       ))}
@@ -135,124 +135,113 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
   };
 
   return (
-    <Modal animationType="slide" visible onRequestClose={onCerrar}>
-      <View style={{ flex: 1, backgroundColor: c.fondo }}>
-        <View style={e.cabecera}>
-          <Text style={e.titulo}>Ayuda y opiniones</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar ayuda y opiniones" onPress={onCerrar} style={e.cerrar} hitSlop={8}>
-            <Text style={{ color: c.texto, fontSize: tam(20), fontWeight: '900' }}>✕</Text>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
-          {estado === 'enviado' ? (
-            <>
-              <Aviso tipo="ok" texto="¡Gracias! Lo hemos recibido. Lo leemos todo y vuestras opiniones deciden qué mejoramos primero." />
-              <Pildora texto="Cerrar" onPress={onCerrar} />
-            </>
-          ) : (
-            <>
-              <Text style={e.nota}>Cuéntanos qué ha pasado o qué te falta. Lo leemos todo. No hace falta que seas técnico.</Text>
-              <Seccion>¿Qué quieres contarnos?</Seccion>
-              <View style={e.chips}>
-                {TIPOS.map(([t, nombre]) => (
-                  <Chip key={t} texto={nombre} activo={tipo === t} onPress={() => setTipo(t)} />
+    <Pantalla titulo="Ayuda y opiniones" cerrar="Cerrar ayuda y opiniones" onCerrar={onCerrar}>
+      <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+        {estado === 'enviado' ? (
+          <>
+            <Aviso tipo="ok" texto="¡Gracias! Lo hemos recibido. Lo leemos todo y vuestras opiniones deciden qué mejoramos primero." />
+            <Pildora texto="Cerrar" onPress={onCerrar} />
+          </>
+        ) : (
+          <>
+            <Text style={e.nota}>Cuéntanos qué ha pasado o qué te falta. Lo leemos todo. No hace falta que seas técnico.</Text>
+            <Seccion>¿Qué quieres contarnos?</Seccion>
+            <View style={e.chips}>
+              {TIPOS.map(([t, nombre]) => (
+                <Chip key={t} texto={nombre} activo={tipo === t} onPress={() => setTipo(t)} />
+              ))}
+            </View>
+            {tipo === 'valoracion' ? (
+              <>
+                <Text style={e.etiqueta}>¿Cómo valoras FORJA hasta ahora?</Text>
+                <Estrellas valor={estrellas} onCambio={setEstrellas} />
+              </>
+            ) : null}
+            <Campo
+              accessibilityLabel="Tu mensaje"
+              placeholder={tipo === 'error' ? '¿Qué hiciste y qué pasó? ¿Qué esperabas que pasara?' : tipo === 'entreno' ? '¿Qué problema tuviste con tu entreno? (pesos, series, sugerencias…)' : tipo === 'sugerencia' ? '¿Qué te gustaría que hiciera FORJA?' : 'Comentario (opcional)'}
+              multiline
+              maxLength={MAX_TEXTO}
+              value={texto}
+              onChangeText={setTexto}
+              style={{ minHeight: 120, textAlignVertical: 'top' }}
+            />
+            <Text style={e.nota}>{texto.length}/{MAX_TEXTO}</Text>
+
+            <Tarjeta>
+              <Text style={e.etiqueta}>Qué se envía contigo</Text>
+              <Text style={e.nota}>Estos datos técnicos se adjuntan solos, para que podamos reproducir el fallo. No va tu email, ni tu nombre, ni ningún dato de entreno salvo que lo marques más abajo.</Text>
+              <View accessibilityLabel="Datos técnicos que se enviarán" style={{ gap: 4 }}>
+                {lineasTecnicas(tecnico).map(([k, v]) => (
+                  <Text key={k} style={e.dato}>
+                    <Text style={e.datoEtiqueta}>{k}: </Text>
+                    {v}
+                  </Text>
                 ))}
               </View>
-              {tipo === 'valoracion' ? (
+              {tecnico.sistema ? (
                 <>
-                  <Text style={e.etiqueta}>¿Cómo valoras FORJA hasta ahora?</Text>
-                  <Estrellas valor={estrellas} onCambio={setEstrellas} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'} onPress={() => setVerUa(!verUa)} hitSlop={8}>
+                    <Text style={e.enlace}>{verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'}</Text>
+                  </Pressable>
+                  {verUa ? <Text style={e.nota}>{tecnico.sistema}</Text> : null}
                 </>
               ) : null}
-              <Campo
-                accessibilityLabel="Tu mensaje"
-                placeholder={tipo === 'error' ? '¿Qué hiciste y qué pasó? ¿Qué esperabas que pasara?' : tipo === 'entreno' ? '¿Qué problema tuviste con tu entreno? (pesos, series, sugerencias…)' : tipo === 'sugerencia' ? '¿Qué te gustaría que hiciera FORJA?' : 'Comentario (opcional)'}
-                multiline
-                maxLength={MAX_TEXTO}
-                value={texto}
-                onChangeText={setTexto}
-                style={{ minHeight: 120, textAlignVertical: 'top' }}
-              />
-              <Text style={e.nota}>{texto.length}/{MAX_TEXTO}</Text>
-
-              <Tarjeta>
-                <Text style={e.etiqueta}>Qué se envía contigo</Text>
-                <Text style={e.nota}>Estos datos técnicos se adjuntan solos, para que podamos reproducir el fallo. No va tu email, ni tu nombre, ni ningún dato de entreno salvo que lo marques más abajo.</Text>
-                <View accessibilityLabel="Datos técnicos que se enviarán" style={{ gap: 4 }}>
-                  {lineasTecnicas(tecnico).map(([k, v]) => (
+              <Pressable accessibilityRole="checkbox" aria-checked={incluir} accessibilityLabel="Incluir un resumen de mis datos" onPress={() => setIncluir(!incluir)} style={e.casilla}>
+                <View style={[e.caja, incluir && { backgroundColor: c.oro }]}>{incluir ? <Text style={{ color: c.sobreOro, fontWeight: '900' }}>✓</Text> : null}</View>
+                <Text style={e.casillaTexto}>Incluir un resumen de mis datos (nº de entrenos, último entreno, objetivo, nivel y dificultad)</Text>
+              </Pressable>
+              {datos ? (
+                <View accessibilityLabel="Resumen de datos que se enviará" style={{ gap: 4 }}>
+                  {lineasResumen(datos).map(([k, v]) => (
                     <Text key={k} style={e.dato}>
                       <Text style={e.datoEtiqueta}>{k}: </Text>
                       {v}
                     </Text>
                   ))}
                 </View>
-                {tecnico.sistema ? (
-                  <>
-                    <Pressable accessibilityRole="button" accessibilityLabel={verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'} onPress={() => setVerUa(!verUa)} hitSlop={8}>
-                      <Text style={e.enlace}>{verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'}</Text>
-                    </Pressable>
-                    {verUa ? <Text style={e.nota}>{tecnico.sistema}</Text> : null}
-                  </>
-                ) : null}
-                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: incluir }} accessibilityLabel="Incluir un resumen de mis datos" onPress={() => setIncluir(!incluir)} style={e.casilla}>
-                  <View style={[e.caja, incluir && { backgroundColor: c.oro }]}>{incluir ? <Text style={{ color: c.sobreOro, fontWeight: '900' }}>✓</Text> : null}</View>
-                  <Text style={e.casillaTexto}>Incluir un resumen de mis datos (nº de entrenos, último entreno, objetivo, nivel y dificultad)</Text>
-                </Pressable>
-                {datos ? (
-                  <View accessibilityLabel="Resumen de datos que se enviará" style={{ gap: 4 }}>
-                    {lineasResumen(datos).map(([k, v]) => (
-                      <Text key={k} style={e.dato}>
-                        <Text style={e.datoEtiqueta}>{k}: </Text>
-                        {v}
-                      </Text>
-                    ))}
+              ) : null}
+            </Tarjeta>
+
+            {puedeAdjuntar ? (
+              <Tarjeta>
+                <Text style={e.etiqueta}>Captura de pantalla (opcional)</Text>
+                <Text style={e.nota}>
+                  Puedes añadir una imagen (JPG, PNG o WebP; una sola, de hasta {formatoBytes(ADJUNTO_MAX_BYTES)}; máximo {MAX_CAPTURAS_POR_PERSONA} en total). Antes de subirla se reduce y se limpia en tu dispositivo: se borran los datos ocultos de la imagen (ubicación, cámara, fecha). Se guarda en un almacén privado que solo ve el equipo de FORJA y no se borra sola, tampoco al borrar tu cuenta: para quitarla, escríbenos. Revisa la vista previa: si se ve algo personal, quítala o tápalo antes.
+                </Text>
+                {adjunto ? (
+                  <View style={{ gap: 8 }}>
+                    <Image source={{ uri: adjunto.url }} accessibilityLabel="Vista previa de la captura" style={e.vista} resizeMode="contain" />
+                    <Text style={e.nota} accessibilityLabel="Datos de la captura">
+                      Captura lista · {adjunto.ancho} × {adjunto.alto} px · {formatoBytes(adjunto.blob.size)}{adjunto.reducida ? ' · reducida y sin datos ocultos' : ' · sin datos ocultos'}
+                    </Text>
+                    <Pildora chica tipo="neutro" texto="🗑️ Quitar la captura" onPress={quitarAdjunto} />
                   </View>
-                ) : null}
+                ) : (
+                  <Pildora chica tipo="neutro" texto={procesando ? 'Preparando la imagen…' : '📎 Añadir una captura'} deshabilitado={procesando} onPress={elegirCaptura} />
+                )}
+                {errorAdjunto ? <Aviso tipo="error" texto={errorAdjunto} /> : null}
+                <Text style={e.nota}>Tamaño máximo al elegirla: {formatoBytes(ENTRADA_MAX_BYTES)}.</Text>
               </Tarjeta>
+            ) : null}
 
-              {puedeAdjuntar ? (
-                <Tarjeta>
-                  <Text style={e.etiqueta}>Captura de pantalla (opcional)</Text>
-                  <Text style={e.nota}>
-                    Puedes añadir una imagen (JPG, PNG o WebP; una sola, de hasta {formatoBytes(ADJUNTO_MAX_BYTES)}; máximo {MAX_CAPTURAS_POR_PERSONA} en total). Antes de subirla se reduce y se limpia en tu dispositivo: se borran los datos ocultos de la imagen (ubicación, cámara, fecha). Se guarda en un almacén privado que solo ve el equipo de FORJA y no se borra sola, tampoco al borrar tu cuenta: para quitarla, escríbenos. Revisa la vista previa: si se ve algo personal, quítala o tápalo antes.
-                  </Text>
-                  {adjunto ? (
-                    <View style={{ gap: 8 }}>
-                      <Image source={{ uri: adjunto.url }} accessibilityLabel="Vista previa de la captura" style={e.vista} resizeMode="contain" />
-                      <Text style={e.nota} accessibilityLabel="Datos de la captura">
-                        Captura lista · {adjunto.ancho} × {adjunto.alto} px · {formatoBytes(adjunto.blob.size)}{adjunto.reducida ? ' · reducida y sin datos ocultos' : ' · sin datos ocultos'}
-                      </Text>
-                      <Pildora chica tipo="neutro" texto="🗑️ Quitar la captura" onPress={quitarAdjunto} />
-                    </View>
-                  ) : (
-                    <Pildora chica tipo="neutro" texto={procesando ? 'Preparando la imagen…' : '📎 Añadir una captura'} deshabilitado={procesando} onPress={elegirCaptura} />
-                  )}
-                  {errorAdjunto ? <Aviso tipo="error" texto={errorAdjunto} /> : null}
-                  <Text style={e.nota}>Tamaño máximo al elegirla: {formatoBytes(ENTRADA_MAX_BYTES)}.</Text>
-                </Tarjeta>
-              ) : null}
-
-              {estado === 'error' ? <Aviso tipo="error" texto={motivo} /> : null}
-              <Pildora texto={estado === 'enviando' ? 'Enviando…' : conCuenta ? 'Enviar' : 'Enviar (necesita cuenta)'} deshabilitado={!valido || estado === 'enviando' || !conCuenta} onPress={enviar} />
-              {!conCuenta || estado === 'error' ? (
-                <View style={{ gap: 8 }}>
-                  <Text style={e.nota}>También puedes enviarlo por otra vía:</Text>
-                  {CORREO_CONTACTO ? <Pildora chica tipo="neutro" texto="✉️ Enviar por correo" deshabilitado={!valido} onPress={porCorreo} /> : null}
-                  {Platform.OS === 'web' ? <Pildora chica tipo="neutro" texto={copiado ? '✓ Mensaje copiado' : 'Copiar el mensaje'} deshabilitado={!valido} onPress={copiar} /> : null}
-                </View>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-      </View>
-    </Modal>
+            {estado === 'error' ? <Aviso tipo="error" texto={motivo} /> : null}
+            <Pildora texto={estado === 'enviando' ? 'Enviando…' : conCuenta ? 'Enviar' : 'Enviar (necesita cuenta)'} deshabilitado={!valido || estado === 'enviando' || !conCuenta} onPress={enviar} />
+            {!conCuenta || estado === 'error' ? (
+              <View style={{ gap: 8 }}>
+                <Text style={e.nota}>También puedes enviarlo por otra vía:</Text>
+                {CORREO_CONTACTO ? <Pildora chica tipo="neutro" texto="✉️ Enviar por correo" deshabilitado={!valido} onPress={porCorreo} /> : null}
+                {Platform.OS === 'web' ? <Pildora chica tipo="neutro" texto={copiado ? '✓ Mensaje copiado' : 'Copiar el mensaje'} deshabilitado={!valido} onPress={copiar} /> : null}
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+    </Pantalla>
   );
 }
 
 const e = StyleSheet.create({
-  cabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  titulo: { color: c.texto, fontSize: tam(28), fontWeight: '900' },
-  cerrar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
   pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
   nota: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },

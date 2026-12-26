@@ -1,21 +1,28 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { elegirArchivo, exportarCopia } from './web';
 import { ChatCoach } from './IA';
 import { iaActiva, type EstadoNube } from './nube';
 import { EnlacePrivacidad } from './Privacidad';
 import { Instalar } from './Instalar';
+import { Hoy } from './Hoy';
+import { hechaEstaSemana } from './semana';
+import { Icono } from './Iconos';
+import { avisar } from './Avisos';
+import { useAtras } from './atras';
+import { EDAD_MINIMA } from './legal';
 import { Ajustes } from './Ajustes';
 import { EtiquetaBeta } from './Beta';
-import { Datos, Enfasis, Equipo, Nivel, Objetivo, Perfil, Rutina, aNumero, formatoNum, zonas } from './datos';
+import { Datos, Enfasis, Equipo, Nivel, Objetivo, Perfil, Rutina, aNumero, esCopiaValida, formatoNum, zonas } from './datos';
 import { NOMBRE_DIA, ajustarPlan, diaHoy, inicioSemana, nutricion, revisar, TEXTO_OBJETIVO, adaptarRutina, incompatibles, objetivos, textoObjetivo } from './reglas';
 import { Grafica } from './Progreso';
 import { TarjetaAtleta } from './Atleta';
 import { ElegirDificultadInicial, TarjetaDificultad } from './Dificultad';
+import { esquemaMasNuevo } from './fusion';
 import { fijarDificultad, requiereElegirDificultad } from './niveles';
 import { dolorReciente } from './adaptacion';
-import { Campo, Dialogo, Pildora, Tarjeta, Titulo, c, tam } from './ui';
+import { Aviso, Campo, Dialogo, Pildora, Seccion, Tarjeta, Titulo, c, elegido, tam } from './ui';
 
 function Opciones<T extends string | number>(p: {
   titulo: string;
@@ -32,7 +39,7 @@ function Opciones<T extends string | number>(p: {
             key={String(v)}
             accessibilityRole="button"
             accessibilityLabel={`${p.titulo}: ${texto}`}
-            accessibilityState={{ selected: v === p.valor }}
+            {...elegido(v === p.valor)}
             onPress={() => p.onCambio(v)}
             style={[e.chip, v === p.valor && { backgroundColor: c.oro }]}
           >
@@ -43,6 +50,8 @@ function Opciones<T extends string | number>(p: {
     </View>
   );
 }
+
+const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 // Qué hace el plan con cada combinación (claves en orden alfabético).
 const EXPLICA: Record<string, string> = {
@@ -70,17 +79,28 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
   const [equipo, setEquipo] = useState<Equipo>(i?.equipo ?? 'gym');
   const [enfasis, setEnfasis] = useState<Enfasis[]>(zonas(i));
   const [avisoZonas, setAvisoZonas] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ en: 'datos' | 'dias'; t: string } | null>(null);
   const [eligiendo, setEligiendo] = useState<Perfil | null>(null);
+  const desplazar = useRef<ScrollViewInstance>(null);
+  const alturaDias = useRef(0);
+  useAtras(p.onCancelar ?? null);
 
   const guardar = () => {
     const ed = aNumero(edad);
     const al = aNumero(altura);
     const pe = aNumero(peso);
-    if (ed < 14 || ed > 100) return setError('Pon una edad entre 14 y 100 años.');
-    if (al < 120 || al > 230) return setError('Pon tu altura en centímetros, por ejemplo 175.');
-    if (pe < 30 || pe > 250) return setError('Pon tu peso en kilos, por ejemplo 78.');
-    if (diasSemana.length < 2 || diasSemana.length > 6) return setError('Elige entre 2 y 6 días para entrenar.');
+    setError(null);
+    // El aviso sale junto a lo que hay que corregir y se lleva la vista hasta allí.
+    const falla = (en: 'datos' | 'dias', t: string) => {
+      setError({ en, t });
+      desplazar.current?.scrollTo({ y: en === 'datos' ? 0 : alturaDias.current, animated: true });
+    };
+    // Quien ya tuviera su perfil guardado con menos edad puede seguir editándolo; los perfiles nuevos, desde la de los términos.
+    const minima = i ? Math.min(i.edad, EDAD_MINIMA) : EDAD_MINIMA;
+    if (ed < minima || ed > 100) return falla('datos', `Pon una edad entre ${minima} y 100 años.`);
+    if (al < 120 || al > 230) return falla('datos', 'Pon tu altura en centímetros, por ejemplo 175.');
+    if (pe < 30 || pe > 250) return falla('datos', 'Pon tu peso en kilos, por ejemplo 78.');
+    if (diasSemana.length < 2 || diasSemana.length > 6) return falla('dias', 'Elige entre 2 y 6 días para entrenar.');
     // La dificultad se fija aquí: cambiar el nivel físico no la cambia sola. Si el cambio rehace el plan y nunca la has
     // elegido, se te pregunta antes (nunca se asume «Exigente» por ser nivel avanzado).
     const nuevo = fijarDificultad(i, {
@@ -94,7 +114,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
   };
 
   return (
-    <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={desplazar} contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
       {eligiendo ? (
         <ElegirDificultadInicial
           perfil={eligiendo}
@@ -111,6 +131,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
         <Dato titulo="Altura (cm)" valor={altura} onCambio={setAltura} pista="175" />
         <Dato titulo="Peso (kg)" valor={peso} onCambio={setPeso} pista="78" />
       </View>
+      {error?.en === 'datos' ? <Aviso tipo="error" texto={error.t} /> : null}
       <View style={{ gap: 8 }}>
         <Text style={e.etiqueta}>¿Qué quieres conseguir? (hasta 2)</Text>
         <View style={e.chips}>
@@ -121,7 +142,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
                 key={o}
                 accessibilityRole="button"
                 accessibilityLabel={`¿Qué quieres conseguir?: ${texto}`}
-                accessibilityState={{ selected: on }}
+                {...elegido(on)}
                 onPress={() => {
                   setAvisoMetas('');
                   if (on) return metas.length > 1 ? setMetas(metas.filter((x) => x !== o)) : undefined;
@@ -139,7 +160,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
         {avisoMetas ? <Text style={{ color: c.oro, fontSize: tam(15), lineHeight: tam(21) }}>{avisoMetas}</Text> : null}
         {metas.length > 1 ? <Text style={e.sub}>{EXPLICA[[...metas].sort().join('+')] ?? ''}</Text> : null}
       </View>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 8 }} onLayout={(ev) => { alturaDias.current = ev.nativeEvent.layout.y; }}>
         <Text style={e.etiqueta}>¿Qué días entrenas?</Text>
         <View style={e.chips}>
           {NOMBRE_DIA.map((n, k) => {
@@ -149,7 +170,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
                 key={n}
                 accessibilityRole="button"
                 accessibilityLabel={`Entrenar ${n}`}
-                accessibilityState={{ selected: on }}
+                {...elegido(on)}
                 onPress={() => setDiasSemana(on ? diasSemana.filter((x) => x !== k) : [...diasSemana, k])}
                 style={[e.chip, { paddingHorizontal: 12 }, on && { backgroundColor: c.oro }]}
               >
@@ -159,6 +180,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
           })}
         </View>
       </View>
+      {error?.en === 'dias' ? <Aviso tipo="error" texto={error.t} /> : null}
       <Opciones titulo="Nivel físico" valor={nivel} onCambio={setNivel} opciones={[['principiante', 'Principiante'], ['intermedio', 'Intermedio'], ['avanzado', 'Avanzado']]} />
       <Text style={e.sub}>Es tu propia valoración. No cambia la dificultad de tus entrenos: esa la eliges tú en Coach o en Rutinas.</Text>
       <Opciones titulo="¿Dónde entrenas?" valor={equipo} onCambio={setEquipo} opciones={[['gym', 'Gimnasio'], ['mancuernas', 'Solo mancuernas'], ['casa', 'En casa, sin material']]} />
@@ -172,7 +194,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
                 key={z}
                 accessibilityRole="button"
                 accessibilityLabel={`Priorizar ${texto}`}
-                accessibilityState={{ selected: on }}
+                {...elegido(on)}
                 onPress={() => {
                   setAvisoZonas('');
                   if (z === 'ninguno') return setEnfasis([]);
@@ -190,8 +212,7 @@ function Formulario(p: { inicial: Perfil | null; onGuardar: (x: Perfil) => void;
         {avisoZonas ? <Text style={{ color: c.oro, fontSize: tam(15), lineHeight: tam(21) }}>{avisoZonas}</Text> : null}
         {enfasis.length ? <Text style={e.sub}>Esas zonas llevan una serie más.{enfasis.includes('abdomen') ? ' Abdomen: dos ejercicios cada día. Para que se marque, lo que más cuenta es bajar grasa: la comida pesa más que los abdominales.' : ''}</Text> : null}
       </View>
-      {error ? <Text style={{ color: c.rojo, fontSize: tam(15) }}>{error}</Text> : null}
-      {i ? <Text style={e.sub}>Si cambias objetivo, días, experiencia, lugar o zona, se rehacen las rutinas del coach.</Text> : null}
+      {i ? <Text style={e.sub}>Si cambias objetivo, días, lugar o zona, se rehacen las rutinas del coach.</Text> : null}
       <Pildora texto={i ? 'Guardar' : 'Crear mi plan'} onPress={guardar} />
       {p.onCancelar ? <Pildora texto="Cancelar" tipo="neutro" onPress={p.onCancelar} /> : null}
     </ScrollView>
@@ -215,7 +236,7 @@ export function Coach(p: {
   onDescarga: (hasta: number | null) => void;
   onMedida: (zona: string, cm: number) => void;
   onActualizar: (f: (d: Datos) => Datos) => void;
-  cuenta?: { email: string | null; estado: EstadoNube; onEntrar: () => void; onSalir: () => void; onBorrar: () => Promise<boolean> } | null;
+  cuenta?: { email: string | null; estado: EstadoNube; saliendo: boolean; onEntrar: () => void; onSalir: () => void; onBorrar: () => Promise<boolean> } | null;
 }) {
   const [copia, setCopia] = useState<Datos | null>(null);
   const [sinGym, setSinGym] = useState(false);
@@ -258,10 +279,11 @@ export function Coach(p: {
           <EtiquetaBeta />
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Ajustes y apariencia" onPress={() => setAjustes(true)} hitSlop={8} style={e.engranaje}>
-          <Text style={{ fontSize: tam(22) }}>⚙️</Text>
+          <Icono nombre="ajustes" color={c.texto} />
         </Pressable>
       </View>
-      {ver('instalar') ? <Instalar /> : null}
+      <Hoy d={d} onEmpezar={p.onEmpezar} onSinGym={plan.length && perfil.equipo !== 'casa' ? () => setSinGym(true) : undefined} />
+      {ver('instalar') ? <Instalar conCuenta={!!p.cuenta?.email} onCopia={() => exportarCopia(JSON.stringify(d))} /> : null}
       <Tarjeta>
         <Text style={e.grande}>{textoObjetivo(perfil)}</Text>
         <Text style={e.sub}>{perfil.dias} días por semana · {formatoNum(perfil.peso)} kg · IMC {formatoNum(Math.round(n.imc * 10) / 10)}</Text>
@@ -277,9 +299,9 @@ export function Coach(p: {
 
       {iaActiva && p.cuenta?.email && ver('chat') ? <ChatCoach d={d} /> : null}
 
-      <Text style={e.seccion}>Esta semana</Text>
+      {plan.length ? <Seccion>Esta semana</Seccion> : null}
       {plan.map((x) => {
-        const hecha = d.sesiones.some((s) => s.fecha >= lunes && (s.rutinaNombre === x.nombre || s.rutinaNombre.startsWith(`${x.nombre} (`)));
+        const hecha = hechaEstaSemana(d, x);
         return (
           <View key={x.id} style={[e.dia, x.dia === hoy && e.diaHoy]}>
             <Text style={[e.diaNombre, x.dia === hoy && { color: c.oro }]}>{NOMBRE_DIA[x.dia ?? 0]}</Text>
@@ -295,15 +317,11 @@ export function Coach(p: {
           </View>
         );
       })}
-      {plan.length && perfil.equipo !== 'casa' ? (
-        <Pildora chica tipo="neutro" texto="🏠 Hoy no tengo gym" onPress={() => setSinGym(true)} />
-      ) : null}
-
       {ver('dificultad') ? <TarjetaDificultad d={d} onActualizar={p.onActualizar} onDescarga={p.onDescarga} /> : null}
 
       {ver('revision') ? (
         <>
-      <Text style={e.seccion}>Revisión semanal</Text>
+      <Seccion>Revisión semanal</Seccion>
       <Tarjeta>
         <Text style={e.rutina}>Últimos 7 días: {r.hechos} de {r.objetivo} entrenos</Text>
         {dolorReciente(d) ? (
@@ -354,7 +372,7 @@ export function Coach(p: {
 
       {ver('peso') ? (
         <>
-      <Text style={e.seccion}>Peso corporal</Text>
+      <Seccion>Peso corporal</Seccion>
       <Tarjeta>
         {d.pesos.length ? <Grafica puntos={d.pesos} /> : null}
         <View style={e.fila}>
@@ -365,6 +383,7 @@ export function Coach(p: {
             deshabilitado={!pesoValido}
             onPress={() => {
               p.onPeso(aNumero(peso));
+              avisar(`Peso guardado: ${formatoNum(aNumero(peso))} kg`);
               setPeso('');
             }}
           />
@@ -376,14 +395,14 @@ export function Coach(p: {
 
       {ver('medidas') ? (
         <>
-      <Text style={e.seccion}>Medidas</Text>
+      <Seccion>Medidas</Seccion>
       <Tarjeta>
         <View style={e.chips}>
           {['Cintura', 'Pecho', 'Brazo', 'Cadera', 'Muslo'].map((z) => (
             <Pressable
               key={z}
               accessibilityRole="button"
-              accessibilityState={{ selected: z === zona }}
+              {...elegido(z === zona)}
               onPress={() => setZona(z)}
               style={[e.chip, z === zona && { backgroundColor: c.oro }]}
             >
@@ -400,6 +419,7 @@ export function Coach(p: {
             deshabilitado={aNumero(medida) < 20 || aNumero(medida) > 250}
             onPress={() => {
               p.onMedida(zona, aNumero(medida));
+              avisar(`${zona} guardada: ${formatoNum(aNumero(medida))} cm`);
               setMedida('');
             }}
           />
@@ -411,7 +431,7 @@ export function Coach(p: {
 
       {p.cuenta ? (
         <>
-          <Text style={e.seccion}>Tu cuenta</Text>
+          <Seccion>Tu cuenta</Seccion>
           <Tarjeta>
             {p.cuenta.email ? (
               <>
@@ -419,7 +439,7 @@ export function Coach(p: {
                 <Text style={{ color: p.cuenta.estado === 'sin-conexion' || p.cuenta.estado === 'version-antigua' ? c.oro : c.verde, fontSize: tam(15) }}>
                   {p.cuenta.estado === 'guardado' ? '✓ Datos guardados en la nube' : p.cuenta.estado === 'guardando' ? 'Guardando…' : p.cuenta.estado === 'version-antigua' ? 'Tu cuenta tiene datos de una versión más nueva de FORJA. Recarga la página para actualizar: hasta entonces no se sincroniza.' : 'Sin conexión: se guarda en el móvil y se sube al volver'}
                 </Text>
-                <Pildora chica tipo="neutro" texto="Cerrar sesión" onPress={p.cuenta.onSalir} />
+                <Pildora chica tipo="neutro" texto={p.cuenta.saliendo ? 'Guardando y cerrando…' : 'Cerrar sesión'} deshabilitado={p.cuenta.saliendo} onPress={p.cuenta.onSalir} />
                 <Pildora chica tipo="peligro" texto="Borrar mi cuenta" onPress={() => setBorrar('preguntar')} />
                 {borrar === 'error' ? <Text style={{ color: c.rojo, fontSize: tam(15) }}>No se pudo borrar. Revisa tu conexión e inténtalo de nuevo.</Text> : null}
               </>
@@ -436,7 +456,7 @@ export function Coach(p: {
 
       {Platform.OS === 'web' ? (
         <>
-          <Text style={e.seccion}>Copia de seguridad</Text>
+          <Seccion>Copia de seguridad</Seccion>
           <Tarjeta>
             <Text style={e.sub}>{p.cuenta?.email ? 'Tus datos ya están en la nube. Si quieres, guarda también una copia en Archivos o iCloud.' : 'Tus datos viven en este móvil. Guarda una copia en Archivos o iCloud de vez en cuando.'}</Text>
             <Pildora chica tipo="neutro" texto="Guardar copia" onPress={() => exportarCopia(JSON.stringify(d))} />
@@ -450,7 +470,8 @@ export function Coach(p: {
                 if (!f) return;
                 try {
                   const x = JSON.parse(await f.text());
-                  if (!Array.isArray(x.rutinas) || !Array.isArray(x.sesiones)) throw new Error('no válida');
+                  if (!esCopiaValida(x)) throw new Error('no válida');
+                  if (esquemaMasNuevo(x)) return setErrorCopia('Esa copia es de una versión más nueva de FORJA. Recarga la página para actualizar y vuelve a intentarlo.');
                   setCopia(x);
                 } catch {
                   setErrorCopia('Ese archivo no es una copia de Forja.');
@@ -475,7 +496,7 @@ export function Coach(p: {
       ) : null}
 
       {sinGym ? (
-        <Dialogo titulo="¿Qué tienes hoy?" mensaje="Te cambio la sesión de hoy por una equivalente: mismos músculos, con lo que tengas a mano." si="Cancelar" onSi={() => setSinGym(false)}>
+        <Dialogo titulo="¿Qué tienes hoy?" mensaje="Te cambio la sesión de hoy por una equivalente: mismos músculos, con lo que tengas a mano." si="Cancelar" tipoSi="neutro" onSi={() => setSinGym(false)}>
           {(perfil.equipo === 'gym' ? (['mancuernas', 'casa'] as const) : (['casa'] as const)).map((eq) => (
             <Pildora
               key={eq}
@@ -511,12 +532,13 @@ export function Coach(p: {
       {copia ? (
         <Dialogo
           titulo="¿Restaurar esta copia?"
-          mensaje="Sustituye tus datos actuales por los de la copia."
+          mensaje={`La copia tiene ${cuantos((copia.sesiones ?? []).length, 'entreno', 'entrenos')} y ${cuantos((copia.rutinas ?? []).length, 'rutina', 'rutinas')}. Sustituye a lo que tienes ahora (${cuantos(d.sesiones.length, 'entreno', 'entrenos')}): lo que hayas registrado después de hacerla se borra${p.cuenta?.email ? ', también en tu cuenta y en tus otros dispositivos' : ''}. Si tienes dudas, guarda antes una copia de lo de ahora.`}
           si="Restaurar"
           peligro
           no="Cancelar"
           onSi={() => {
             p.onRestaurar(copia);
+            avisar('Copia restaurada', () => p.onRestaurar(d));
             setCopia(null);
           }}
           onNo={() => setCopia(null)}
@@ -545,7 +567,7 @@ const Cifra = ({ valor, texto }: { valor: string; texto: string }) => (
 
 const e = StyleSheet.create({
   engranaje: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
-  pagina: { padding: 16, gap: 14, paddingBottom: 32 },
+  pagina: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   etiqueta: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -555,7 +577,6 @@ const e = StyleSheet.create({
   grande: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
   datos: { flexDirection: 'row', marginVertical: 6 },
   valor: { color: c.oro, fontSize: tam(28), fontWeight: '900' },
-  seccion: { color: c.texto, fontSize: tam(21), fontWeight: '900', marginTop: 6 },
   dia: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.tarjeta, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: 'transparent' },
   diaHoy: { borderColor: c.oro },
   diaNombre: { color: c.suave, width: tam(40), fontSize: tam(15), fontWeight: '800' },

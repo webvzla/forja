@@ -566,7 +566,7 @@ function Logros({ d, completados: demo, conCuenta, onActualizar }: { d: Datos; c
 }
 
 export const e = StyleSheet.create({
-  pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  pagina: { padding: 16, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' },
   cabecera: { gap: 0 },
   marca: { color: c.oro, fontSize: tam(14), fontWeight: '900', letterSpacing: 4 },
   titulo: { color: c.texto, fontSize: tam(18), fontWeight: '900' },

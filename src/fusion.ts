@@ -10,12 +10,13 @@
 //     borrado gana salvo que el elemento se haya editado DESPUÉS de borrarlo.
 //   · Campos sueltos (perfil, preferencias, ajustes…): gana el último cambio de ese campo.
 //   · XP: como siempre, el máximo gana (sincronizacion.ts).
+//   · Plan del coach y rutinas de ejemplo: un solo juego, el último creado (ver `unSoloPlan`).
 // La fusión es conmutativa, asociativa e idempotente (el orden y las repeticiones no importan; solo el ORDEN VISUAL de
 // las listas puede variar: se conserva el de la base y los elementos nuevos se añaden detrás; los entrenos van por fecha).
 // Las marcas y las lápidas viven en `ajustes.sync` y se rellenan en UN solo sitio (`registrarCambios`), comparando el
 // estado anterior y el nuevo, sin tocar cada pantalla.
 import { unirDecisiones } from './consentimientos';
-import { Datos, claveDia } from './datos';
+import { Datos, Rutina, claveDia, limpiar } from './datos';
 import { canonico, fusionarLibros, mismoContenido } from './sincronizacion';
 
 // Versión del formato de marcas. Una app más antigua que el formato que encuentra en la nube NO escribe encima.
@@ -80,10 +81,12 @@ export function registrarCambios(prev: Datos, next: Datos, ahora = Date.now()): 
   const borrado = (ruta: string) => { delete mod[ruta]; borrados[ruta] = ahora; };
   const nuevoQueRevive = (ruta: string) => { if (borrados[ruta]) editado(ruta); }; // reaparece un id que se había borrado: gana el nuevo
 
-  const comparar = <T,>(prefijo: string, antes: Map<string, T>, despues: Map<string, T>) => {
+  // `comun`: la clave no es un identificador único, sino la misma en todos los dispositivos (el día, el alimento). La primera
+  // anotación también lleva marca: si no, perdería contra una anterior de otro dispositivo.
+  const comparar = <T,>(prefijo: string, antes: Map<string, T>, despues: Map<string, T>, comun = false) => {
     for (const [k, v] of despues) {
       const ruta = `${prefijo}/${k}`;
-      if (!antes.has(k)) nuevoQueRevive(ruta);
+      if (!antes.has(k)) (comun ? editado : nuevoQueRevive)(ruta);
       else if (!igual(antes.get(k), v)) editado(ruta);
     }
     for (const k of antes.keys()) if (!despues.has(k)) borrado(`${prefijo}/${k}`);
@@ -97,13 +100,13 @@ export function registrarCambios(prev: Datos, next: Datos, ahora = Date.now()): 
   }
   if (prev.despensa !== next.despensa) {
     const porIng = (l: unknown) => new Map<string, unknown>((Array.isArray(l) ? l : []).flatMap((x) => (esObjeto(x) && typeof x.ing === 'string' ? [[x.ing, x] as [string, unknown]] : [])));
-    comparar('despensa', porIng(prev.despensa), porIng(next.despensa));
+    comparar('despensa', porIng(prev.despensa), porIng(next.despensa), true);
   }
   for (const m of MAPAS) {
     if (prev[m] === next[m]) continue;
     const a = new Map(Object.entries(prev[m] ?? {}));
     const b = new Map(Object.entries(next[m] ?? {}));
-    comparar(m, a, b);
+    comparar(m, a, b, true);
   }
   for (const k of SCALARES) if (prev[k] !== next[k] && !igual(prev[k], next[k])) editado(k);
   for (const k of new Set([...Object.keys(prev.ajustes ?? {}), ...Object.keys(next.ajustes ?? {})])) {
@@ -167,9 +170,46 @@ export function esVacio(d: Datos | null | undefined) {
   return !d.perfil && !(d.sesiones?.length) && !hayComida && !(d.pesos?.length) && !(d.despensa?.length) && !(d.recetasHechas?.length) && !(d.misAlimentos?.length) && !rutinasPropias && !(d.sobras?.length) && !Object.keys(d.agua ?? {}).length;
 }
 
+// ---------- Un solo plan ----------
+// Si dos dispositivos tienen cada uno su plan (p. ej. se creó uno sin cuenta y luego se entró en ella), al unirlos saldrían los dos
+// en «Esta semana» y sus series contarían el doble. Queda el plan creado más tarde: su perfil también es el último que se guardó.
+//   · Todas las rutinas de un plan se crean a la vez y `nuevoId` empieza por el momento de creación: eso dice de qué plan son.
+//   · Tus rutinas no se tocan. Una del coach que habías editado, si su plan no es el que queda, pasa a ser tuya y sin día
+//     (igual que al rehacer el plan, ver `rutinasTrasRehacer`).
+//   · Las de ejemplo sin tocar: un solo juego, y ninguno si ya hay plan (también como al crearlo).
+// Solo depende de las rutinas que haya (se queda con el máximo): da igual el orden y repetirlo.
+const MISMO_PLAN = 5000; // ms
+const creada = (id: unknown) => {
+  const t = typeof id === 'string' && /^[0-9a-z]{9,}$/.test(id) ? parseInt(id.slice(0, 8), 36) : 0;
+  return t > 1.5e12 ? t : 0; // los identificadores que no son de `nuevoId` cuentan como los más antiguos
+};
+
+function unSoloPlan(rutinas: Rutina[]): Rutina[] {
+  const delCoach = rutinas.filter((r) => r.deCoach);
+  const ejemplos = rutinas.filter((r) => r.ejemplo && !r.deCoach);
+  if (!delCoach.length && !ejemplos.length) return rutinas;
+  const desde = (l: Rutina[]) => Math.max(0, ...l.map((r) => creada(r.id))) - MISMO_PLAN;
+  const plan = desde(delCoach);
+  const juego = desde(ejemplos);
+  const vigente = (r: Rutina) => (r.deCoach ? creada(r.id) >= plan : !delCoach.length && creada(r.id) >= juego);
+  const hueco = (r: Rutina) => `${!!r.deCoach}|${r.dia}|${r.nombre}`;
+  const ultima = new Map<string, string>(); // dos planes creados casi a la vez: uno por hueco
+  for (const r of rutinas) if ((r.ejemplo || r.deCoach) && !r.personalizada && vigente(r) && String(r.id) > (ultima.get(hueco(r)) ?? '')) ultima.set(hueco(r), String(r.id));
+  return rutinas.flatMap((r) => {
+    if (!r.deCoach && !r.ejemplo) return [r];
+    if (r.personalizada) {
+      if (!r.deCoach || vigente(r)) return [r];
+      const { personalizada: _p, dia: _d, ...tuya } = r;
+      return [{ ...tuya, deCoach: false }];
+    }
+    return vigente(r) && ultima.get(hueco(r)) === String(r.id) ? [r] : [];
+  });
+}
+
 // Fusiona `otro` (otro dispositivo, la nube o una copia) dentro de `base`. Devuelve LA MISMA referencia si no cambia nada.
-export function fusionarDatos(base: Datos, otro?: Partial<Datos> | null): Datos {
-  if (!otro || !esObjeto(otro)) return base;
+export function fusionarDatos(base: Datos, deFuera?: Partial<Datos> | null): Datos {
+  if (!deFuera || !esObjeto(deFuera)) return base;
+  const otro = limpiar(deFuera); // lo dañado no entra
   const la = normalizarSync(base.ajustes?.sync);
   const lb = normalizarSync((otro.ajustes as Datos['ajustes'] | undefined)?.sync);
   const muertos: string[] = [];
@@ -181,6 +221,8 @@ export function fusionarDatos(base: Datos, otro?: Partial<Datos> | null): Datos 
     const lista = [...f.vivos.map((e) => e.valor), ...sinId(base[c])];
     r[c] = c === 'sesiones' ? (lista as { fecha: number; id: string }[]).sort((x, y) => y.fecha - x.fecha || (x.id < y.id ? -1 : 1)) : lista;
   }
+
+  r.rutinas = unSoloPlan(r.rutinas as Rutina[]);
 
   // Comidas por día: la clave de cada elemento es «día/id»
   const dias = new Set([...Object.keys(base.comida ?? {}), ...Object.keys(otro.comida ?? {})]);

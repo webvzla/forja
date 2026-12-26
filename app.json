@@ -2,7 +2,7 @@
   "expo": {
     "name": "FORJA BETA",
     "slug": "forja",
-    "version": "1.0.0-beta.1",
+    "version": "1.0.0-beta.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

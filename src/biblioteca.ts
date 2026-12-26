@@ -544,7 +544,9 @@ export const EJERCICIOS: Record<string, Ficha> = {
   },
 };
 
-export const fichaDe = (nombre: string): Ficha | undefined => EJERCICIOS[nombre] ?? EJERCICIOS[Object.keys(EJERCICIOS).find((k) => k.toLowerCase() === nombre.trim().toLowerCase()) ?? ''];
+// Nombres sin material concreto (los de las rutinas de ejemplo): se enseña la ficha de la versión más habitual, con su propio nombre.
+const PARECIDO: Record<string, string> = { 'Extensión de tríceps': 'Extensión de tríceps en polea', 'Curl de bíceps': 'Curl con barra' };
+export const fichaDe = (nombre: string): Ficha | undefined => EJERCICIOS[nombre] ?? EJERCICIOS[PARECIDO[nombre.trim()] ?? ''] ?? EJERCICIOS[Object.keys(EJERCICIOS).find((k) => k.toLowerCase() === nombre.trim().toLowerCase()) ?? ''];
 export const imagenes = (v: Visual): string[] =>
   Array.from({ length: v.fotogramas ?? 2 }, (_, i) => `academia/${v.id}-${i + 1}.webp`);
 export const NOMBRE_NIVEL: Record<Nivel, string> = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' };

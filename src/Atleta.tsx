@@ -1,7 +1,7 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 // Perfil de atleta: nivel FORJA, emblema (yunque + llama), atributos y misiones. Todo se calcula en el móvil.
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { Atributo, ATRIBUTOS_FIJOS, atributos } from './atributos';
@@ -10,7 +10,7 @@ import { REGLAS_PUNTOS } from './competicion';
 import { Datos, dificultadDe } from './datos';
 import { NOMBRE_DIFICULTAD } from './niveles';
 import { EstadoMision, IdMision, Mision, marcarMision, misionesHoy } from './misiones';
-import { Barra, Insignia, Pildora, Seccion, Tarjeta, c, tam } from './ui';
+import { Barra, Insignia, Pantalla, Pildora, Seccion, Tarjeta, c, tam } from './ui';
 import { Tramo, TITULOS, XP_NOTA_ARENA, calcularXp, progresoNivel } from './xp';
 
 const NOMBRE_NIVEL = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' } as const;
@@ -132,7 +132,7 @@ export function TarjetaAtleta({ d, onActualizar, misiones }: { d: Datos; onActua
       </Pressable>
       {misiones ? (
         <>
-          <Text style={e.seccion}>Misiones de hoy</Text>
+          <Seccion>Misiones de hoy</Seccion>
           <MisionesHoy d={d} onActualizar={onActualizar} />
         </>
       ) : null}
@@ -189,102 +189,91 @@ export function PerfilAtleta({ d, onActualizar, onCerrar }: { d: Datos; onActual
   const conseguidas = medallasHechas.filter((m) => m.hecho);
   if (!d.perfil) return null;
   return (
-    <Modal animationType="slide" visible onRequestClose={onCerrar}>
-      <View style={{ flex: 1, backgroundColor: c.fondo }}>
-        <View style={e.cabecera}>
-          <Text style={e.titulo}>Perfil de atleta</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar perfil de atleta" onPress={onCerrar} style={e.cerrar} hitSlop={8}>
-            <Text style={{ color: c.texto, fontSize: tam(20), fontWeight: '900' }}>✕</Text>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={e.pagina}>
-          <Tarjeta destacada>
-            <View style={{ alignItems: 'center', gap: 6 }}>
-              <Emblema tramo={nivel.tramo} tamano={140} />
-              <Text style={e.titulo}>{nivel.titulo}</Text>
-              <Text style={e.grande}>Nivel {nivel.nivel}</Text>
+    <Pantalla titulo="Perfil de atleta" cerrar="Cerrar perfil de atleta" onCerrar={onCerrar}>
+      <ScrollView contentContainerStyle={e.pagina}>
+        <Tarjeta destacada>
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <Emblema tramo={nivel.tramo} tamano={140} />
+            <Text style={e.titulo}>{nivel.titulo}</Text>
+            <Text style={e.grande}>Nivel {nivel.nivel}</Text>
+          </View>
+          <Barra valor={nivel.fraccion} max={1} alto={12} etiqueta="Progreso hacia el siguiente nivel" />
+          <Text style={[e.sub, { textAlign: 'center' }]}>
+            {est ? `${miles(est.xp)} XP · faltan ${miles(nivel.faltan)} para el nivel ${nivel.nivel + 1}` : 'Registra tu primer entreno o tus comidas para empezar a ganar XP.'}
+          </Text>
+          {est && est.retosXp > 0 ? <Text style={[e.sub, { textAlign: 'center' }]}>Incluye {miles(est.retosXp)} XP de retos completados.</Text> : null}
+          <Text style={e.aviso}>{XP_NOTA_ARENA}</Text>
+        </Tarjeta>
+
+        <Seccion>Tus tres niveles, por separado</Seccion>
+        <Tarjeta>
+          <Text style={e.etiqueta}>Nivel físico</Text>
+          <Text style={e.grande}>{NOMBRE_NIVEL[d.perfil.nivel]}</Text>
+          <Text style={e.sub}>Tu propia valoración. FORJA no mide tu forma física y no la cambia por su cuenta.</Text>
+          <Text style={[e.etiqueta, { marginTop: 8 }]}>Dificultad de tus entrenos</Text>
+          <Text style={e.grande}>{NOMBRE_DIFICULTAD[dificultadDe(d.perfil)]}</Text>
+          <Text style={e.sub}>La eliges tú (en Coach o Rutinas). FORJA solo te sugiere, nunca la cambia sola.</Text>
+          <Text style={[e.etiqueta, { marginTop: 8 }]}>Nivel FORJA</Text>
+          <Text style={e.grande}>{nivel.titulo} · Nivel {nivel.nivel}</Text>
+          <Text style={e.sub}>Sale de tu XP. Puedes ser Principiante en nivel físico y tener muchos XP, o al revés.</Text>
+        </Tarjeta>
+
+        <Seccion>Misiones de hoy</Seccion>
+        <MisionesHoy d={d} onActualizar={onActualizar} />
+
+        <Seccion>Atributos</Seccion>
+        <Tarjeta>
+          {mostrar.map((a) => (
+            <FilaAtributo key={a.id} a={a} />
+          ))}
+          <Text style={e.sub}>Calculado con lo que registras en FORJA. Si no hay datos suficientes, no se muestra una cifra.</Text>
+        </Tarjeta>
+
+        {est ? (
+          <>
+            <Seccion>XP por semana</Seccion>
+            <Tarjeta>
+              <BarrasXp semanas={est.semanas} />
+              <Text style={e.sub}>Tus últimas semanas (hasta 8). Una semana sin entrenar no resta nada: las semanas ya cerradas nunca bajan.</Text>
+            </Tarjeta>
+          </>
+        ) : null}
+
+        <Seccion>Medallas</Seccion>
+        <Tarjeta>
+          <Text style={e.sub}>{conseguidas.length} de {medallasHechas.length} conseguidas. Las medallas no dan XP.</Text>
+          {conseguidas.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {conseguidas.slice(0, 10).map((m) => (
+                <Insignia key={m.id} icono={m.icono} conseguida tam={44} />
+              ))}
             </View>
-            <Barra valor={nivel.fraccion} max={1} alto={12} etiqueta="Progreso hacia el siguiente nivel" />
-            <Text style={[e.sub, { textAlign: 'center' }]}>
-              {est ? `${miles(est.xp)} XP · faltan ${miles(nivel.faltan)} para el nivel ${nivel.nivel + 1}` : 'Registra tu primer entreno o tus comidas para empezar a ganar XP.'}
-            </Text>
-            {est && est.retosXp > 0 ? <Text style={[e.sub, { textAlign: 'center' }]}>Incluye {miles(est.retosXp)} XP de retos completados.</Text> : null}
-            <Text style={e.aviso}>{XP_NOTA_ARENA}</Text>
-          </Tarjeta>
-
-          <Seccion>Tus tres niveles, por separado</Seccion>
-          <Tarjeta>
-            <Text style={e.etiqueta}>Nivel físico</Text>
-            <Text style={e.grande}>{NOMBRE_NIVEL[d.perfil.nivel]}</Text>
-            <Text style={e.sub}>Tu propia valoración. FORJA no mide tu forma física y no la cambia por su cuenta.</Text>
-            <Text style={[e.etiqueta, { marginTop: 8 }]}>Dificultad de tus entrenos</Text>
-            <Text style={e.grande}>{NOMBRE_DIFICULTAD[dificultadDe(d.perfil)]}</Text>
-            <Text style={e.sub}>La eliges tú (en Coach o Rutinas). FORJA solo te sugiere, nunca la cambia sola.</Text>
-            <Text style={[e.etiqueta, { marginTop: 8 }]}>Nivel FORJA</Text>
-            <Text style={e.grande}>{nivel.titulo} · Nivel {nivel.nivel}</Text>
-            <Text style={e.sub}>Sale de tu XP. Puedes ser Principiante en nivel físico y tener muchos XP, o al revés.</Text>
-          </Tarjeta>
-
-          <Seccion>Misiones de hoy</Seccion>
-          <MisionesHoy d={d} onActualizar={onActualizar} />
-
-          <Seccion>Atributos</Seccion>
-          <Tarjeta>
-            {mostrar.map((a) => (
-              <FilaAtributo key={a.id} a={a} />
-            ))}
-            <Text style={e.sub}>Calculado con lo que registras en FORJA. Si no hay datos suficientes, no se muestra una cifra.</Text>
-          </Tarjeta>
-
-          {est ? (
-            <>
-              <Seccion>XP por semana</Seccion>
-              <Tarjeta>
-                <BarrasXp semanas={est.semanas} />
-                <Text style={e.sub}>Tus últimas semanas (hasta 8). Una semana sin entrenar no resta nada: las semanas ya cerradas nunca bajan.</Text>
-              </Tarjeta>
-            </>
           ) : null}
+        </Tarjeta>
 
-          <Seccion>Medallas</Seccion>
-          <Tarjeta>
-            <Text style={e.sub}>{conseguidas.length} de {medallasHechas.length} conseguidas. Las medallas no dan XP.</Text>
-            {conseguidas.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {conseguidas.slice(0, 10).map((m) => (
-                  <Insignia key={m.id} icono={m.icono} conseguida tam={44} />
-                ))}
-              </View>
-            ) : null}
-          </Tarjeta>
-
-          <Seccion>Cómo se gana XP</Seccion>
-          <Tarjeta>
-            <Text style={e.sub}>Tu XP es la suma de los puntos de cada semana, con las mismas reglas que ARENA (sin ranking nuevo ni puntos aparte):</Text>
-            {REGLAS_PUNTOS.map(([t, x]) => (
-              <View key={t} style={{ gap: 2 }}>
-                <Text style={e.atributo}>{t}{t === 'Reto completado' ? ' · se lee de tu cuenta' : ''}</Text>
-                <Text style={e.sub}>{x}</Text>
-              </View>
-            ))}
-            <Text style={e.sub}>Las misiones no dan XP. El nivel no afecta a rankings ni a tus rutinas.</Text>
-          </Tarjeta>
-          <View style={{ height: 40 }} />
-        </ScrollView>
-      </View>
-    </Modal>
+        <Seccion>Cómo se gana XP</Seccion>
+        <Tarjeta>
+          <Text style={e.sub}>Tu XP es la suma de los puntos de cada semana, con las mismas reglas que ARENA (sin ranking nuevo ni puntos aparte):</Text>
+          {REGLAS_PUNTOS.map(([t, x]) => (
+            <View key={t} style={{ gap: 2 }}>
+              <Text style={e.atributo}>{t}{t === 'Reto completado' ? ' · se lee de tu cuenta' : ''}</Text>
+              <Text style={e.sub}>{x}</Text>
+            </View>
+          ))}
+          <Text style={e.sub}>Las misiones no dan XP. El nivel no afecta a rankings ni a tus rutinas.</Text>
+        </Tarjeta>
+        <View style={{ height: 40 }} />
+      </ScrollView>
+    </Pantalla>
   );
 }
 
 const e = StyleSheet.create({
-  cabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   titulo: { color: c.texto, fontSize: tam(28), fontWeight: '900' },
-  cerrar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
   pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   aviso: { color: c.suave, fontSize: tam(13), lineHeight: tam(19), backgroundColor: c.campo, borderRadius: 12, padding: 10 },
   grande: { color: c.texto, fontSize: tam(20), fontWeight: '900' },
-  seccion: { color: c.texto, fontSize: tam(21), fontWeight: '900', marginTop: 6 },
   enlace: { color: c.oro, fontSize: tam(15), fontWeight: '800' },
   resumen: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   mision: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

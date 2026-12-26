@@ -1,9 +1,10 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CORREO_CONTACTO, EDAD_MINIMA, PLAZO_OPINIONES, PROVEEDOR_CORREO, TITULAR, o } from './legal';
-import { Pildora, c, tam } from './ui';
+import { useAtras } from './atras';
+import { Encabezado, Pildora, c, tam } from './ui';
 
 // Debe describir exactamente lo que hace la app. Revisar al cambiar cualquier dato que se guarda o se comparte.
 // Los datos del responsable salen de legal.ts: mientras estén vacíos se muestran como «[pendiente de confirmar]».
@@ -42,19 +43,21 @@ export const seccionesTerminos = (): [string, string][] => [
 
 function Enlace({ texto, titulo, secciones }: { texto: string; titulo: string; secciones: () => [string, string][] }) {
   const [abierta, setAbierta] = useState(false);
+  useAtras(abierta ? () => setAbierta(false) : null);
   return (
     <>
-      <Pressable accessibilityRole="link" onPress={() => setAbierta(true)} hitSlop={8}>
+      <Pressable accessibilityRole="link" onPress={() => setAbierta(true)} style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={e.enlace}>{texto}</Text>
       </Pressable>
-      <Modal transparent animationType="fade" visible={abierta} onRequestClose={() => setAbierta(false)}>
+      <Modal transparent animationType="fade" visible={abierta} onRequestClose={() => setAbierta(false)} aria-label={titulo}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.velo }}>
         <View style={e.velo}>
           <View style={e.caja}>
-            <Text style={e.titulo}>{titulo}</Text>
-            <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 12 }}>
+            <Encabezado estilo={e.titulo}>{titulo}</Encabezado>
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
               {secciones().map(([t, x]) => (
                 <View key={t} style={{ gap: 4 }}>
-                  <Text style={e.subtitulo}>{t}</Text>
+                  <Encabezado nivel={3} estilo={e.subtitulo}>{t}</Encabezado>
                   <Text style={e.texto}>{x}</Text>
                 </View>
               ))}
@@ -62,6 +65,7 @@ function Enlace({ texto, titulo, secciones }: { texto: string; titulo: string; s
             <Pildora texto="Entendido" onPress={() => setAbierta(false)} />
           </View>
         </View>
+        </SafeAreaView>
       </Modal>
     </>
   );
@@ -72,8 +76,8 @@ export const EnlaceTerminos = () => <Enlace texto="Términos de uso" titulo="Té
 
 const e = StyleSheet.create({
   enlace: { color: c.suave, fontSize: tam(14), textDecorationLine: 'underline' },
-  velo: { flex: 1, backgroundColor: c.velo, justifyContent: 'center', padding: 20 },
-  caja: { backgroundColor: c.tarjeta, borderRadius: 24, padding: 22, gap: 12, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  velo: { flex: 1, justifyContent: 'center', padding: 16 },
+  caja: { backgroundColor: c.tarjeta, borderRadius: 24, padding: 22, gap: 12, maxWidth: 560, maxHeight: '100%', width: '100%', alignSelf: 'center' },
   titulo: { color: c.texto, fontSize: tam(22), fontWeight: '900' },
   subtitulo: { color: c.oro, fontSize: tam(16), fontWeight: '800' },
   texto: { color: c.texto, fontSize: tam(15), lineHeight: tam(21) },

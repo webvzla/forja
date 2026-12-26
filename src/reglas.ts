@@ -1,7 +1,9 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 import {
+  Activo,
   Datos,
   Ejercicio,
+  EjercicioActivo,
   Enfasis,
   Equipo,
   Objetivo,
@@ -10,6 +12,7 @@ import {
   Nivel,
   Sesion,
   dificultadDe,
+  formatoNum,
   historial,
   mismoEjercicio,
   nuevoId,
@@ -76,6 +79,9 @@ const CATALOGO: Item[] = [
   { n: 'Crunch en polea', p: 'core', eq: G },
   { n: 'Rueda abdominal', p: 'core', eq: GM, dificil: true },
   { n: 'Dead bug', p: 'core', eq: T },
+  // Los de las rutinas de ejemplo sin un material concreto: se reconocen (músculos, alternativas), pero el coach no los elige.
+  { n: 'Extensión de tríceps', p: 'triceps', eq: [] },
+  { n: 'Curl de bíceps', p: 'biceps', eq: [] },
 ];
 
 const ACCESORIOS: Patron[] = ['triceps', 'biceps', 'gemelos', 'core'];
@@ -191,6 +197,12 @@ export function adaptarRutina(r: Rutina, equipo: Equipo): Rutina {
     const enCasa = equipo === 'casa' && p !== 'core' && p !== 'gemelos';
     return [{ ...e, id: nuevoId(), nombre: alt.n, ...(enCasa ? { reps: 10, repsMax: 15 } : {}) }];
   });
+  // Si no se reconoce ninguno (ejercicios escritos a mano), una sesión sencilla de cuerpo completo con ese material.
+  if (!ejercicios.length)
+    for (const p of CUERPO) {
+      const alt = CATALOGO.find((x) => x.p === p && x.eq.includes(equipo) && !x.dificil);
+      if (alt) ejercicios.push({ id: nuevoId(), nombre: alt.n, series: 3, reps: 10, repsMax: 15 });
+    }
   return { ...r, id: nuevoId(), nombre: `${r.nombre} (${equipo === 'casa' ? 'en casa' : 'con mancuernas'})`, ejercicios, deCoach: false, dia: undefined };
 }
 
@@ -278,12 +290,32 @@ export function pesoSugerido(sesiones: Sesion[], nombre: string, objetivo: numbe
   return { peso: llega ? max + incremento(nombre) : max, sube: llega, reps: null, dificil: null };
 }
 
+// Semana de descarga: un 15 % menos, en saltos de 2,5 kg. Con pesos pequeños ese salto daría lo mismo de siempre, más o nada: medio kilo.
+const pesoDescarga = (kg: number) => {
+  const p = Math.round((kg * 0.85) / 2.5) * 2.5;
+  return p > 0 && p < kg ? p : Math.min(kg, Math.round(kg * 0.85 * 2) / 2 || kg);
+};
+
+// Lo que se propone en cada serie (se ve en gris en los campos vacíos): sale de la última vez y de si toca subir.
+// `prudente`: con molestias recientes no se anima a subir.
+export function referenciaSerie(a: Activo, x: EjercicioActivo, serie: number, sesiones: Sesion[], prudente = false): { peso: string; reps: string } {
+  const sug = pesoSugerido(sesiones, x.nombre, x.objetivo, x.repsMax);
+  const u = ultimaVez(sesiones, x.nombre);
+  const ref = u[serie] ?? u[u.length - 1];
+  if (a.descarga && ref) return { peso: formatoNum(pesoDescarga(ref.peso)), reps: String(ref.reps) };
+  if (!prudente && sug?.sube) return { peso: formatoNum(sug.peso), reps: String(x.objetivo) };
+  if (!prudente && sug?.reps) return { peso: '0', reps: String(sug.reps) };
+  return ref ? { peso: formatoNum(ref.peso), reps: String(ref.reps) } : { peso: '0', reps: String(x.objetivo) };
+}
+
 function estancado(sesiones: Sesion[], e: Ejercicio) {
   const h = historial(sesiones, e.nombre).slice(-3);
   if (h.length < 3 || h[0].max <= 0) return false;
   const s = pesoSugerido(sesiones, e.nombre, e.reps, e.repsMax);
   return h[2].max <= h[0].max && !s?.sube && !s?.reps;
 }
+
+export const minimoKcal = (p: Pick<Perfil, 'sexo'>) => (p.sexo === 'h' ? 1500 : 1200); // nunca se propone comer menos
 
 export function nutricion(p: Perfil) {
   const base = 10 * p.peso + 6.25 * p.altura - 5 * p.edad + (p.sexo === 'h' ? 5 : -161);
@@ -308,9 +340,8 @@ export function nutricion(p: Perfil) {
     aviso = 'Tu peso ya es bajo para tu altura, así que no te propongo déficit. Consulta con un profesional.';
   }
 
-  const minimo = p.sexo === 'h' ? 1500 : 1200;
   const ajuste = cambio === 0 && aviso ? 0 : p.ajusteKcal;
-  const kcal = Math.max(minimo, Math.round((mantenimiento * (1 + cambio) + ajuste) / 50) * 50);
+  const kcal = Math.max(minimoKcal(p), Math.round((mantenimiento * (1 + cambio) + ajuste) / 50) * 50);
   const gk = { grasa: 2, musculo: 1.8, fuerza: 1.8, mantener: 1.6 };
   const gramosKg = esRecomposicion(o) ? 2.2 : Math.max(...o.map((x) => gk[x]));
   const pesoReferencia = Math.min(p.peso, 27 * metros * metros);
@@ -325,6 +356,12 @@ export function inicioSemana(t = Date.now()) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d.getTime();
 }
+// Días de CALENDARIO: con el cambio de hora un día dura 23 o 25 horas y restar milisegundos cae en el día de al lado.
+export const sumarDias = (t: number, dias: number) => {
+  const d = new Date(t);
+  d.setDate(d.getDate() + dias);
+  return d.getTime();
+};
 export const diaHoy = () => (new Date().getDay() + 6) % 7;
 
 export function revisar(d: Datos) {
@@ -396,18 +433,22 @@ export function ajustarPlan(d: Datos): { rutinas: Rutina[]; perfil: Perfil; camb
     const o = objetivos(perfil);
     const bajar = o.includes('grasa');
     const subir = !bajar && o.includes('musculo') && !o.includes('mantener');
-    if (bajar && esRecomposicion(o) && r.tendencia > 0.1) {
-      ajusteKcal = limite(ajusteKcal - 100);
-      cambios.push('Tu peso sube: 100 kcal menos al día para seguir perdiendo grasa.');
-    } else if (bajar && !esRecomposicion(o) && r.tendencia >= -0.1) {
-      ajusteKcal = limite(ajusteKcal - 100);
-      cambios.push('Tu peso no baja: 100 kcal menos al día.');
-    } else if (bajar && r.tendencia < -perfil.peso * 0.01) {
-      ajusteKcal = limite(ajusteKcal + 100);
-      cambios.push('Estás bajando demasiado rápido: 100 kcal más al día.');
-    } else if (subir && r.tendencia <= 0.05) {
-      ajusteKcal = limite(ajusteKcal + 100);
-      cambios.push('Tu peso no sube: 100 kcal más al día.');
+    let motivo = '';
+    let delta = 0;
+    if (bajar && esRecomposicion(o) && r.tendencia > 0.1) [motivo, delta] = ['Tu peso sube', -100];
+    else if (bajar && !esRecomposicion(o) && r.tendencia >= -0.1) [motivo, delta] = ['Tu peso no baja', -100];
+    else if (bajar && r.tendencia < -perfil.peso * 0.01) [motivo, delta] = ['Estás bajando demasiado rápido', 100];
+    else if (subir && r.tendencia <= 0.05) [motivo, delta] = ['Tu peso no sube', 100];
+    if (delta) {
+      // Se dice lo que cambia de verdad: puede ser menos (o nada) por el mínimo de calorías, el tope del ajuste o tu edad o peso.
+      const nuevo = limite(ajusteKcal + delta);
+      const antes = nutricion(perfil);
+      const real = nutricion({ ...perfil, ajusteKcal: nuevo }).kcal - antes.kcal;
+      if (real) {
+        ajusteKcal = nuevo;
+        cambios.push(`${motivo}: ${Math.abs(real)} kcal ${real > 0 ? 'más' : 'menos'} al día${delta < 0 && esRecomposicion(o) ? ' para seguir perdiendo grasa' : ''}.`);
+      } else if (delta > 0) cambios.push(`${motivo}. Tu objetivo de calorías se queda como está: intenta llegar a él todos los días.`);
+      else if (!antes.aviso) cambios.push(`${motivo}, pero no te propongo comer menos: ya estás en el límite. Revisa que apuntas todo lo que comes.`);
     }
   }
 

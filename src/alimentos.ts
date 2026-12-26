@@ -1,5 +1,5 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
-import type { Stock } from './datos';
+import type { Datos, Stock } from './datos';
 
 export type Unidad = 'g' | 'ml' | 'ud';
 export type Tipo = 'proteina' | 'legumbre' | 'lacteo' | 'suplemento' | 'carbo' | 'verdura' | 'fruta' | 'grasa';
@@ -501,20 +501,27 @@ export function sugerirIngredientes(despensa: Stock[], variante: number) {
   return [...tomar(['proteina', 'legumbre'], 1), ...tomar(['carbo'], 1), ...tomar(['verdura'], 2), ...(hay.some((x) => x.ing.id === 'aceite') ? ['aceite'] : [])];
 }
 
+// Días que tiene un mes (1-12) de un año, bisiestos incluidos.
+const diasDelMes = (anio: number, mes: number) => new Date(anio, mes, 0).getDate();
+
+// «5/3», «05-03», «5/3/27» o «5/3/2027». Devuelve null si no es una fecha que exista (31/2, 29/2 en un año no bisiesto…).
 export function parsearFecha(texto: string): string | null {
-  const m = texto.trim().match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/);
+  const m = texto.trim().match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?$/);
   if (!m) return null;
   const dia = +m[1];
   const mes = +m[2];
-  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
+  if (mes < 1 || mes > 12 || dia < 1) return null;
   const ahora = new Date();
   let anio = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : ahora.getFullYear();
   // Sin año: una fecha ya muy pasada se entiende como del año próximo.
   if (!m[3] && new Date(anio, mes - 1, dia).getTime() < ahora.getTime() - 60 * 86400000) anio++;
+  if (anio < 2000 || dia > diasDelMes(anio, mes)) return null;
   return `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 }
 
 export const fechaCorta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+// Como se escribiría: sin el año cuando se sobreentiende y con él cuando no (si no, parecería otra fecha).
+export const fechaEscrita = (f: string) => (parsearFecha(fechaCorta(f)) === f ? fechaCorta(f) : `${fechaCorta(f)}/${f.slice(2, 4)}`);
 
 export function diasParaCaducar(s: { caduca?: string }) {
   if (!s.caduca) return null;
@@ -607,3 +614,70 @@ export const seAcaba = (s: Stock) => {
   const ing = porId(s.ing);
   return !!ing && s.cantidad > 0 && s.cantidad <= ing.compra * 0.2;
 };
+
+// ---------- Deshacer ----------
+// Vuelve atrás UNA acción. `ahora` puede haber cambiado entretanto (por ejemplo, con lo que llega de otro dispositivo), así que no se
+// recupera la foto de antes: lo que la acción añadió se quita, lo que quitó vuelve a su sitio con su mismo identificador y lo que cambió
+// recupera su valor. Nada más se toca, tampoco `ajustes.sync`: así `registrarCambios` (fusion.ts) ve que reaparece algo borrado y le
+// pone una marca posterior a la lápida, que es lo que hace que también vuelva en los demás dispositivos.
+function revertirLista<T extends object>(ahora: T[], antes: T[], despues: T[], clave: (x: T) => string, valor: (x: T, a?: T, b?: T) => T | null): T[] {
+  if (antes === despues) return ahora;
+  const deAntes = new Map(antes.map((x) => [clave(x), x]));
+  const deDespues = new Map(despues.map((x) => [clave(x), x]));
+  const lista = ahora.flatMap((x) => {
+    const a = deAntes.get(clave(x));
+    const b = deDespues.get(clave(x));
+    const v = a === b ? x : valor(x, a, b);
+    return v ? [v] : [];
+  });
+  antes.forEach((x, i) => {
+    if (!deDespues.has(clave(x)) && !ahora.some((y) => clave(y) === clave(x))) lista.splice(i, 0, x);
+  });
+  return lista;
+}
+
+export function revertir(ahora: Datos, antes: Datos, despues: Datos): Datos {
+  const conId = <T extends { id: string }>(l: T[], a: T[], b: T[]) => revertirLista(l, a, b, (x) => x.id, (_, previo) => previo ?? null);
+  const comida = { ...ahora.comida };
+  for (const dia of Object.keys(despues.comida)) {
+    if (antes.comida[dia] !== despues.comida[dia]) comida[dia] = conId(comida[dia] ?? [], antes.comida[dia] ?? [], despues.comida[dia]);
+  }
+  return {
+    ...ahora,
+    comida,
+    sobras: conId(ahora.sobras, antes.sobras, despues.sobras),
+    recetasHechas: conId(ahora.recetasHechas, antes.recetasHechas, despues.recetasHechas),
+    misAlimentos: conId(ahora.misAlimentos, antes.misAlimentos, despues.misAlimentos),
+    // De la despensa se devuelve la diferencia: si mientras tanto has gastado o comprado de lo mismo, eso cuenta.
+    despensa: revertirLista(ahora.despensa, antes.despensa, despues.despensa, (x) => x.ing, (x, a, b) => {
+      if (a && x.cantidad === b?.cantidad) return { ...x, cantidad: a.cantidad };
+      const cantidad = Math.round((x.cantidad + (a?.cantidad ?? 0) - (b?.cantidad ?? 0)) * 100) / 100;
+      return a || cantidad > 0 ? { ...x, cantidad: Math.max(0, cantidad) } : null;
+    }),
+    menu: ahora.menu === despues.menu ? antes.menu : ahora.menu,
+  };
+}
+
+// «La hago»: gasta los ingredientes de la despensa, apunta una ración en la comida de ese día, deja el resto en Sobras, marca el plato del
+// menú (si venía de él) y lo pone el primero en «Repetir».
+export type DelMenu = { ids: string[]; dia: number; comida: number };
+export function cocinarReceta(d: Datos, r: Receta, x: { dia: string; variante: number; delMenu: DelMenu | null; ahora: number; ids: [string, string, string] }): Datos {
+  const [comidaId, sobraId, hechaId] = x.ids;
+  const m = x.delMenu;
+  return {
+    ...d,
+    despensa: d.despensa
+      .map((s) => {
+        const l = r.lineas.find((y) => y.ing === s.ing);
+        return l ? { ...s, cantidad: Math.max(0, Math.round((s.cantidad - l.cantidad) * 100) / 100) } : s;
+      })
+      .filter((s) => s.cantidad > 0),
+    comida: { ...d.comida, [x.dia]: [{ id: comidaId, nombre: r.titulo, proteina: r.p, kcal: r.kcal }, ...(d.comida[x.dia] ?? [])] },
+    sobras: r.raciones > 1 ? [{ id: sobraId, titulo: r.titulo, raciones: r.raciones - 1, proteina: r.p, kcal: r.kcal, fecha: x.ahora }, ...d.sobras] : d.sobras,
+    menu: m && d.menu
+      ? // Solo si ese plato sigue siendo el mismo: el menú puede haber cambiado (otro menú, otro dispositivo) con la receta abierta.
+        d.menu.map((y, i) => (i !== m.dia ? y : { ...y, comidas: y.comidas.map((z, j) => (j === m.comida && z.ids.join() === m.ids.join() ? { ...z, hecha: true } : z)) }))
+      : d.menu,
+    recetasHechas: [{ id: hechaId, titulo: r.titulo, ids: r.lineas.map((l) => l.ing), variante: x.variante, fecha: x.ahora }, ...d.recetasHechas.filter((y) => y.titulo !== r.titulo)].slice(0, 15),
+  };
+}

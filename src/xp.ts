@@ -88,7 +88,7 @@ export type EstadoXp = {
   nuevo: boolean; // true si hay semanas por guardar en el libro
   semanas: { lunes: string; puntos: number; actual: boolean }[]; // últimas 8
   cerradas: { lunes: string; entrenos: number; objetivo: number; parcial?: boolean }[]; // todas, en orden (parcial = semana en la que empezaste, incompleta)
-  racha: number; // semanas seguidas cumpliendo el objetivo (la actual cuenta si ya cumple)
+  racha: number; // semanas seguidas cumpliendo el objetivo (la actual suma si ya cumple; si no, no la corta)
 };
 
 const mismoPicos = (a: Record<string, number>, b: Record<string, number>) => {
@@ -143,8 +143,10 @@ export function calcularXp(d: Datos): EstadoXp | null {
       const s = todas[n - 1 - i];
       entrenos = s.entrenos;
       obj = objetivo;
-      racha = entrenos >= obj ? racha + 1 : 0;
-      const calculado = puntosSemana({ ...s, objetivo: obj, retos: 0, racha });
+      const cumplida = entrenos >= obj;
+      const seguidas = cumplida ? racha + 1 : 0;
+      if (cumplida || i > 0) racha = seguidas; // la semana en curso aún se puede cumplir: no corta la racha (ni da puntos por ella)
+      const calculado = puntosSemana({ ...s, objetivo: obj, retos: 0, racha: seguidas });
       // Si la semana tuvo más puntos antes (se borró un entreno), se respeta el máximo alcanzado.
       puntos = Math.max(calculado, picos[clave] ?? 0);
       if (i > 0) {

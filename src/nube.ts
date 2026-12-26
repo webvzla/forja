@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
 import { IA_ACTIVA, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
-import type { Datos } from './datos';
+import { Datos, limpiar } from './datos';
 import { olvidarArena } from './servidorArena';
 import { esquemaMasNuevo, fusionarDatos } from './fusion';
 import { esErrorEsquema, subirDatos, traerNovedades } from './subida';
@@ -47,8 +47,17 @@ const SIN_CUENTA = 'mi-gym:sin-cuenta';
 export const usarSinCuenta = (si: boolean) => (si ? AsyncStorage.setItem(SIN_CUENTA, '1') : AsyncStorage.removeItem(SIN_CUENTA));
 export const eligioSinCuenta = async () => (await AsyncStorage.getItem(SIN_CUENTA)) === '1';
 
+// Si la renovación de la sesión falla por la red, supabase-js guarda ese fallo un minuto y mientras tanto ni lo intenta: al volver la
+// cobertura, los datos tardaban más de un minuto en subir. Los reintentos de aquí ya van espaciados, así que se olvida ese fallo (solo
+// si fue de red: una sesión anulada sigue anulada). Es un campo interno de la librería: si cambiara de nombre, se volvería al minuto.
+function olvidarFalloDeRed() {
+  const auth = sb?.auth as unknown as { lastRefreshFailure?: { result?: { error?: { name?: string } } } | null } | undefined;
+  if (auth?.lastRefreshFailure?.result?.error?.name === 'AuthRetryableFetchError') auth.lastRefreshFailure = null;
+}
+
 export async function usuarioActual(): Promise<User | null> {
   if (!sb) return null;
+  olvidarFalloDeRed();
   const { data } = await sb.auth.getSession();
   return data.session?.user ?? null;
 }
@@ -108,9 +117,12 @@ export async function cargarNube(uid: string): Promise<Datos | null | 'error'> {
   if (error) return 'error';
   if (!data) return null;
   vista = (data.actualizado as string | null) ?? null;
-  if (esquemaMasNuevo(data.datos)) bloqueadoPorVersion = true; // datos de una versión más nueva: no se sube nada
-  else porIncorporar = data.datos as Datos;
-  return data.datos as Datos;
+  if (esquemaMasNuevo(data.datos)) {
+    bloqueadoPorVersion = true; // datos de una versión más nueva: no se sube nada
+    return data.datos as Datos;
+  }
+  porIncorporar = limpiar(data.datos) as Datos;
+  return porIncorporar;
 }
 
 let temporizador: ReturnType<typeof setTimeout> | null = null;
@@ -155,6 +167,7 @@ async function volcar() {
   // (ver subida.ts): un dispositivo con datos viejos, o dos guardando a la vez, no pisan el progreso de otro.
   let error: unknown = null;
   try {
+    if ((await usuarioActual())?.id !== uid) throw new Error('Sin sesión válida'); // sin ella el servidor lo rechazaría todo
     const r = await subirDatos(sb, uid, d, 6, vista);
     if (r.cambio) alFusionar(r.datos);
     error = r.error;
@@ -182,7 +195,7 @@ async function volcar() {
 // al recuperar la conexión y cada pocos minutos: así lo que registras en el móvil aparece en el ordenador sin tener que
 // guardar nada allí. Devuelve true si había algo nuevo.
 export async function sincronizarAhora(uid: string): Promise<boolean> {
-  if (!sb || escribiendo || bloqueadoPorVersion) return false;
+  if (!sb || escribiendo || bloqueadoPorVersion || (await usuarioActual())?.id !== uid) return false;
   const r = await traerNovedades(sb, uid, vista);
   if (esErrorEsquema(r.error)) {
     bloqueadoPorVersion = true;

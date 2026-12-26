@@ -3,7 +3,7 @@
 // Con DEMO = true los demás participantes son FICTICIOS. Sin DEMO, Arena usa el servidor (ArenaNube.tsx);
 // las mismas reglas de puntos se calculan en supabase/migrations (privado.semanas).
 import { Datos, claveDia, pesoMaximo } from './datos';
-import { inicioSemana, nutricion } from './reglas';
+import { inicioSemana, nutricion, sumarDias } from './reglas';
 
 const DIA = 86400000;
 const SEMANA = 7 * DIA;
@@ -70,7 +70,7 @@ export function misSemanas(d: Datos, n = 8, retosPorSemana: number[] = []): Sema
   const recordsPorSemana = new Map<number, number>();
   for (const s of orden) {
     if (s.descarga) continue;
-    const w = Math.floor((lunes + SEMANA - 1 - s.fecha) / SEMANA); // 0 = esta semana
+    const w = Math.round((lunes - inicioSemana(s.fecha)) / SEMANA); // 0 = esta semana (redondeado: con el cambio de hora no son 168 h justas)
     for (const x of s.ejercicios) {
       const k = x.nombre.toLowerCase();
       const m = pesoMaximo(x.series);
@@ -81,11 +81,12 @@ export function misSemanas(d: Datos, n = 8, retosPorSemana: number[] = []): Sema
   }
   const semanas: Semana[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const desde = lunes - i * SEMANA;
-    const dias = new Set(d.sesiones.filter((s) => s.fecha >= desde && s.fecha < desde + SEMANA).map((s) => claveDia(s.fecha)));
+    const desde = sumarDias(lunes, -7 * i);
+    const hasta = sumarDias(desde, 7);
+    const dias = new Set(d.sesiones.filter((s) => s.fecha >= desde && s.fecha < hasta).map((s) => claveDia(s.fecha)));
     let protDias = 0;
     for (let k = 0; k < 7; k++) {
-      const t = desde + k * DIA;
+      const t = sumarDias(desde, k);
       if (meta && (d.comida[claveDia(t)] ?? []).reduce((a, x) => a + x.proteina, 0) >= meta) protDias++;
     }
     semanas.push({ entrenos: dias.size, objetivo, protDias, records: recordsPorSemana.get(i) ?? 0, retos: retosPorSemana[n - 1 - i] ?? 0, racha: 0 });

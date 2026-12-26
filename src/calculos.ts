@@ -3,13 +3,29 @@
 import { Platform } from 'react-native';
 
 import { macrosDe, porId } from './alimentos';
-import { Datos, claveDia, pesoMaximo, zonas } from './datos';
-import { Patron, inicioSemana, nutricion, patronDe } from './reglas';
+import { Datos, Perfil, claveDia, pesoMaximo, zonas } from './datos';
+import { Patron, inicioSemana, minimoKcal, nutricion, patronDe, sumarDias } from './reglas';
 
 const DIA = 86400000;
 
 // ---------- Comida según el entreno del día ----------
 export type MetaDia = { kcal: number; proteina: number; tipo: 'pierna' | 'entreno' | 'descanso'; delta: number; rutina: string | null };
+
+const EXTRA = { pierna: 250, entreno: 150 } as const;
+const tipoDe = (rutina: string) => (/pierna|cuerpo completo/i.test(rutina) ? 'pierna' : 'entreno');
+
+// Lo que se suma los días de entreno se quita en los de descanso, para que la media de la semana no cambie. En descanso se quitan
+// como mucho 400 kcal y nunca se baja del mínimo: si no da para compensar, se suma menos los días de entreno (o nada).
+function reparto(d: Datos, perfil: Perfil, kcal: number) {
+  const plan = new Map<number, string>();
+  for (const r of d.rutinas) if (r.deCoach && r.dia !== undefined && !plan.has(r.dia)) plan.set(r.dia, r.nombre);
+  const extras: number[] = plan.size ? [...plan.values()].map((n) => EXTRA[tipoDe(n)]) : Array.from({ length: perfil.dias }, () => 175);
+  const descansos = Math.max(0, 7 - extras.length);
+  const tope = descansos * Math.min(400, Math.max(0, kcal - minimoKcal(perfil)));
+  const suma = extras.reduce((a, b) => a + b, 0);
+  const ajustar = (x: number) => (suma > tope ? Math.floor((x * tope) / suma / 50) * 50 : x);
+  return { ajustar, quita: descansos ? Math.round(extras.reduce((a, x) => a + ajustar(x), 0) / descansos / 50) * 50 : 0 };
+}
 
 export function metaDia(d: Datos, t = Date.now()): MetaDia | null {
   if (!d.perfil) return null;
@@ -18,16 +34,14 @@ export function metaDia(d: Datos, t = Date.now()): MetaDia | null {
   const hecho = d.sesiones.find((s) => claveDia(s.fecha) === claveDia(t));
   const plan = d.rutinas.find((r) => r.deCoach && r.dia === dia);
   const rutina = hecho?.rutinaNombre ?? plan?.nombre ?? null;
-  const descansos = Math.max(1, 7 - d.perfil.dias);
-  // Lo que se suma los días de entreno se quita en los de descanso: la media de la semana no cambia.
-  const quita = Math.min(400, Math.round((d.perfil.dias * 175) / descansos / 50) * 50);
-  const pierna = !!rutina && /pierna|cuerpo completo/i.test(rutina);
-  const tipo = rutina ? (pierna ? 'pierna' : 'entreno') : 'descanso';
-  const delta = tipo === 'pierna' ? 250 : tipo === 'entreno' ? 150 : -quita;
+  const { ajustar, quita } = reparto(d, d.perfil, n.kcal);
+  const tipo = rutina ? tipoDe(rutina) : 'descanso';
+  const delta = tipo === 'descanso' ? 0 - quita : ajustar(EXTRA[tipo]);
   return { kcal: n.kcal + delta, proteina: n.proteina, tipo, delta, rutina };
 }
 
 export function textoMetaDia(m: MetaDia) {
+  if (!m.delta) return m.tipo === 'descanso' ? 'Hoy descansas: come como cualquier otro día.' : `Hoy toca ${m.rutina}: come como cualquier otro día, con los carbohidratos cerca del entreno.`;
   if (m.tipo === 'descanso') return `Hoy descansas: ${-m.delta} kcal menos, sobre todo en carbohidratos. La proteína se mantiene.`;
   return `Hoy toca ${m.rutina}: ${m.delta} kcal más en carbohidratos (arroz, pasta, patata, avena) para rendir y recuperar.`;
 }
@@ -93,8 +107,9 @@ function semanasCumplidas(d: Datos) {
   let racha = 0, mejor = 0;
   const lunes = inicioSemana();
   for (let i = 104; i >= 0; i--) {
-    const desde = lunes - i * 7 * DIA;
-    const n = d.sesiones.filter((s) => s.fecha >= desde && s.fecha < desde + 7 * DIA).length;
+    const desde = sumarDias(lunes, -7 * i);
+    const hasta = sumarDias(desde, 7);
+    const n = d.sesiones.filter((s) => s.fecha >= desde && s.fecha < hasta).length;
     if (n >= obj) mejor = Math.max(mejor, ++racha);
     else if (i > 0) racha = 0;
   }

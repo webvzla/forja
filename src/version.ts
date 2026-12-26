@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.1';
+export const VERSION = '1.0.0-beta.2';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -12,6 +12,23 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
+  {
+    version: '1.0.0-beta.2',
+    fecha: '2026-12-25',
+    titulo: 'Más rápida, más clara y sin depender de la cobertura',
+    cambios: [
+      { tipo: 'nuevo', texto: '«Hoy» en la portada: qué te toca, el botón de empezar y cómo llevas la semana, de un vistazo.' },
+      { tipo: 'nuevo', texto: 'El botón «atrás» del móvil cierra lo que tengas abierto en vez de salir de la app.' },
+      { tipo: 'nuevo', texto: 'Si quitas sin querer una comida, algo de la despensa o un ejercicio de tu rutina, puedes deshacerlo durante unos segundos.' },
+      { tipo: 'nuevo', texto: 'En el ordenador y en tabletas, el menú va a la izquierda y se aprovecha mejor la pantalla.' },
+      { tipo: 'mejora', texto: 'Con la sesión iniciada, FORJA se abre al instante aunque no haya cobertura, y sube tus cambios sola cuando vuelve.' },
+      { tipo: 'mejora', texto: 'Iconos nuevos, botones más grandes, mejor contraste y más facilidades para usarla con lector de pantalla.' },
+      { tipo: 'arreglo', texto: 'Cerrar sesión sin conexión ya la cierra de verdad, y te avisa antes si hay algo sin guardar en tu cuenta.' },
+      { tipo: 'arreglo', texto: 'Si el navegador se queda sin sitio o un dato se daña, te lo decimos y puedes guardar una copia. Antes se perdía sin avisar.' },
+      { tipo: 'arreglo', texto: 'Las calorías de los días de descanso compensan exactamente las de los días de entreno, sin bajar nunca del mínimo.' },
+      { tipo: 'arreglo', texto: 'Los entrenos que acaban pasada la medianoche o que se quedan abiertos se guardan con su día y una duración razonable.' },
+    ],
+  },
   {
     version: '1.0.0-beta.1',
     fecha: '2026-11-18',

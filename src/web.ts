@@ -1,6 +1,9 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 // Funciones que solo existen en la versión web instalable.
 const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+// Huella del archivo tal como está en npm: si lo que llega no es exactamente eso, el navegador no lo ejecuta. Al cambiar de versión:
+//   npm pack tesseract.js@X && tar xzf tesseract.js-X.tgz && openssl dgst -sha384 -binary package/dist/tesseract.min.js | base64
+const HUELLA_TESSERACT = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
 
 export function elegirArchivo(accept: string): Promise<File | null> {
   return new Promise((resolver) => {
@@ -25,6 +28,8 @@ function cargarTesseract(): Promise<any> {
   return new Promise((resolver, rechazar) => {
     const s = document.createElement('script');
     s.src = TESSERACT;
+    s.integrity = HUELLA_TESSERACT;
+    s.crossOrigin = 'anonymous';
     s.onload = () => resolver(w.Tesseract);
     s.onerror = () => rechazar(new Error('sin conexión'));
     document.head.appendChild(s);
@@ -90,7 +95,8 @@ export async function compartirTexto(texto: string): Promise<'compartido' | 'cop
 }
 
 export async function exportarCopia(contenido: string) {
-  const nombre = `forja-${new Date().toISOString().slice(0, 10)}.json`;
+  const h = new Date();
+  const nombre = `forja-${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.json`; // día local, no el de Londres
   const archivo = new File([contenido], nombre, { type: 'application/json' });
   const n = navigator as any;
   if (n.canShare?.({ files: [archivo] })) {

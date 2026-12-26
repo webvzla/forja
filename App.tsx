@@ -1,11 +1,11 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { fijarPropios } from './src/alimentos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
-import { Datos, Nivel3, Perfil, Rutina, bienvenidaBeta, cargar, cerrarActivo, copiaPreBeta, marcarBienvenidaVista, claveDia, datosIniciales, formatoNum, guardar, iniciarActivo, pesoMaximo, ultimaVez } from './src/datos';
+import { CLAVE, Datos, Nivel3, Perfil, Rutina, bienvenidaBeta, cargar, cerrarActivo, claveDia, copiaDanada, copiaPreBeta, datosIniciales, formatoNum, guardar, iniciarActivo, limpiar, marcarBienvenidaVista, olvidarCopiaDanada, pesoMaximo, sanear, ultimaVez } from './src/datos';
 import { EstadoNube, alCambiarEstado, alFusionarProgreso, borrarCuenta, cargarNube, cerrarSesion, eligioSinCuenta, guardarNube, nubeActiva, olvidarSincronizacion, sb, sincronizarAhora, usarSinCuenta, usuarioActual, usuarioGuardado, volcarYa } from './src/nube';
 import { esVacio, esquemaMasNuevo, fusionarDatos, registrarCambios } from './src/fusion';
 import { claveRetirada, conservarDecision, decisionSensaciones, fijarSensaciones, hayRespuestasSinConsentimiento, marcarPermiso, prepararAlEntrar, quitarSensaciones, respuestasGuardadas, sensacionesPermitidas, sinConsentimientoAjeno, sinRespuestasNoPermitidas } from './src/consentimientos';
@@ -19,23 +19,31 @@ import { datosDemo } from './src/demo';
 import { apariencia, guardarApariencia, mismaApariencia } from './src/tema';
 import { CompartirSemana, Estadisticas, MapaMuscular, NuevasMedallas } from './src/Extras';
 import { Medalla, medallas } from './src/calculos';
-import { generarPlan, planCambia, rutinasTrasRehacer } from './src/reglas';
+import { generarPlan, planCambia, referenciaSerie, rutinasTrasRehacer } from './src/reglas';
 import { dolorReciente } from './src/adaptacion';
 import { Coach } from './src/Coach';
 import { Comida } from './src/Comida';
+import { olvidarBorradores } from './src/Cocina';
 import { Entreno } from './src/Entreno';
 import { RedDeSeguridad } from './src/Fallo';
 import { Progreso } from './src/Progreso';
 import { TarjetaAtleta } from './src/Atleta';
 import { ResumenSensaciones, SensacionTrasEntreno } from './src/Dificultad';
 import { calcularXp } from './src/xp';
-import { Rutinas } from './src/Rutinas';
-import { Dialogo, c, tam } from './src/ui';
+import { Rutinas, olvidarBorradorRutina } from './src/Rutinas';
+import { Aviso, Dialogo, Pildora, c, elegido, sobreElBorde, tam } from './src/ui';
+import { Avisos, avisar } from './src/Avisos';
+import { Icono, NombreIcono } from './src/Iconos';
+import { useAtras } from './src/atras';
 import { Bienvenida, BannerVersion } from './src/Beta';
 import { EstadoVersion, comprobarVersion } from './src/version';
 import { exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
+// Datos de este dispositivo que eran de otra cuenta: se guardan aparte y se pregunta hasta que se conteste.
+const OTRA_CUENTA = 'mi-gym:v1:otra-cuenta';
+const DANADO_VISTO = 'mi-gym:danado-visto';
+const PREGUNTAR_OTRA = 'mi-gym:otra-cuenta-pendiente'; // id de la cuenta a la que se le ofrecen
 
 type Resumen = { id: string; minutos: number; series: number; kilos: number; records: string[] };
 
@@ -64,9 +72,11 @@ function Forja() {
   const [preguntaSens, setPreguntaSens] = useState<{ n: number; resolver: (activar: boolean) => void } | null>(null);
   const [bienvenida, setBienvenida] = useState<{ conDatos: boolean } | null>(null);
   const [version, setVersion] = useState<EstadoVersion | null>(null);
-  const [pestana, setPestana] = useState<'coach' | 'rutinas' | 'comida' | 'arena' | 'progreso'>('coach');
+  const [pestana, setPestana] = useState<Seccion>('coach');
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [usuario, setUsuario] = useState<User | null>(null);
+  const [sinSitio, setSinSitio] = useState(false); // el navegador no deja guardar (almacenamiento lleno)
+  const [danada, setDanada] = useState<string | null>(null); // lo que había guardado y no se pudo leer (entero o en parte)
   const [salida, setSalida] = useState<null | 'guardando' | 'sin-guardar'>(null); // cerrando sesión
   const [pantallaCuenta, setPantallaCuenta] = useState<null | 'entrar' | 'registro' | 'nueva'>(null);
   // Código de un enlace de invitación (?amigo=FORJA-XXXXXX) pendiente de aceptar.
@@ -84,6 +94,7 @@ function Forja() {
   //   · `sinRed`: no se ha podido comprobar la sesión; se sigue con lo de este dispositivo y se sincronizará al volver la red.
   const entrar = async (u: User, { enPantalla = false, sinRed = false } = {}) => {
     const mio = ++turno.current;
+    if (!enPantalla) setDatosCrudo(null); // hasta saber qué hay en la cuenta no se puede tocar nada: lo que se hiciera se perdería
     setPantallaCuenta(null);
     setDecidiendoSens(true);
     setUsuario(u);
@@ -91,6 +102,11 @@ function Forja() {
     const local = await cargar();
     const dueno = await AsyncStorage.getItem(DUENO);
     const propios = !dueno || dueno === u.id;
+    if (!propios && !esVacio(local)) {
+      // Antes de sustituirlos por los de la cuenta: si se cierra la app sin contestar, no se pierden y se vuelve a preguntar.
+      await AsyncStorage.setItem(OTRA_CUENTA, JSON.stringify(local)).catch(() => {});
+      await AsyncStorage.setItem(PREGUNTAR_OTRA, u.id).catch(() => {});
+    }
     const leida = sinRed ? 'error' : await cargarNube(u.id);
     // Consentimiento de «cómo ha ido / me dolió algo»: con cuenta, sin consentimiento no puede haber respuestas guardadas ni subirse.
     const retirada = Number(await AsyncStorage.getItem(claveRetirada(u.id)).catch(() => null));
@@ -126,7 +142,10 @@ function Forja() {
     const ap = nube ? listo.ajustes?.apariencia : null;
     if (ap && !mismaApariencia(ap, apariencia)) guardarApariencia(ap);
     setDecidiendoSens(false); // a partir de aquí el efecto de guardado sube los datos (también los de una cuenta recién creada)
-    if (!propios && !esVacio(local)) setImportar(local);
+    if ((await AsyncStorage.getItem(PREGUNTAR_OTRA).catch(() => null)) === u.id) {
+      const otra = await AsyncStorage.getItem(OTRA_CUENTA).catch(() => null);
+      if (turno.current === mio) setImportar(otra ? sanear(JSON.parse(otra)) : null);
+    }
     await AsyncStorage.setItem(DUENO, u.id);
     await usarSinCuenta(false);
   };
@@ -149,8 +168,12 @@ function Forja() {
     }
     turno.current++;
     await AsyncStorage.removeItem(DUENO);
+    await olvidarCopiaDanada(); // también son datos de esta persona
+    setDanada(null);
     iniciarCola(null);
     olvidarSincronizacion();
+    olvidarBorradores(); // lo que se estaba escribiendo en Comida o en una rutina no lo ve la siguiente persona
+    olvidarBorradorRutina();
     const vacio = datosIniciales();
     await guardar(vacio);
     setUsuario(null);
@@ -205,6 +228,7 @@ function Forja() {
   useEffect(() => {
     if (!hayDatos0 || DEMO) return;
     bienvenidaBeta().then(setBienvenida);
+    void copiaDanada().then(async (x) => setDanada(x && (await AsyncStorage.getItem(DANADO_VISTO).catch(() => null)) !== String(x.length) ? x : null));
   }, [hayDatos0]);
   useEffect(() => {
     if (Platform.OS !== 'web' || __DEV__ || DEMO || typeof document === 'undefined') return;
@@ -228,7 +252,7 @@ function Forja() {
 
   useEffect(() => {
     if (!datos) return;
-    guardar(datos);
+    void guardar(datos).then((bien) => setSinSitio(!bien));
     if (usuario && !decidiendoSens) {
       // La retirada se anota también aparte: si se cierra sesión sin que llegue a la nube, sigue valiendo al volver a entrar.
       const retirado = decisionSensaciones(datos)?.retirado;
@@ -295,6 +319,58 @@ function Forja() {
       });
   }, [usuario, pestana, hayDatos]);
 
+  // Dos ventanas o pestañas abiertas en el mismo dispositivo: lo que se guarda en una se une en la otra en vez de pisarse. Si en
+  // la otra se entra o se sale de una cuenta, esta se vuelve a cargar para no mezclar datos de personas distintas.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const cambio = (ev: StorageEvent) => {
+      if (ev.key === DUENO) return window.location.reload();
+      if (ev.key !== CLAVE || !ev.newValue) return;
+      try {
+        const otra = sanear(JSON.parse(ev.newValue));
+        // El entreno en curso no se fusiona: si en la otra se ha empezado, avanzado o terminado, aquí también.
+        const antes = (JSON.parse(ev.oldValue ?? 'null') as Datos | null)?.activo ?? null;
+        const cambioActivo = !mismoContenido(antes, otra.activo);
+        setDatosCrudo((d) => {
+          if (!d) return d;
+          const junto = fusionarDatos(d, otra);
+          const final = cambioActivo && !mismoContenido(junto.activo, otra.activo) ? { ...junto, activo: otra.activo } : junto;
+          return mismoContenido(final, d) ? d : final;
+        });
+      } catch {
+        /* a medio escribir: llegará otro aviso */
+      }
+    };
+    window.addEventListener('storage', cambio);
+    return () => window.removeEventListener('storage', cambio);
+  }, []);
+
+  // La app instalada se queda abierta de un día para otro: al cambiar de día se vuelve a dibujar todo («Hoy», comida, misiones).
+  const [, setDia] = useState(() => claveDia());
+  useEffect(() => {
+    const mirar = () => setDia(claveDia());
+    const t = setInterval(mirar, 30000);
+    if (Platform.OS === 'web') document.addEventListener('visibilitychange', mirar);
+    return () => {
+      clearInterval(t);
+      if (Platform.OS === 'web') document.removeEventListener('visibilitychange', mirar);
+    };
+  }, []);
+
+  // «Atrás»: de cualquier pestaña a Coach. En mitad de un entreno avisa, y a la segunda deja salir (el entreno queda guardado).
+  const entrenando = !!datos?.activo;
+  useAtras(!entrenando && pestana !== 'coach' && !pantallaCuenta ? () => setPestana('coach') : null);
+  useAtras(
+    entrenando
+      ? () => {
+          avisar('Tu entreno sigue en marcha y guardado. Pulsa atrás otra vez para salir.');
+          return 'salir';
+        }
+      : null,
+  );
+  const enAncho = useWindowDimensions().width >= 900; // ordenador o tableta apaisada: las pestañas van en una columna a la izquierda
+  const contenido = useRef<never>(null);
+
   // XP: las semanas que terminan se cierran una sola vez (no se recalculan al cambiar tus días objetivo).
   useEffect(() => {
     if (!datos || datos.activo) return;
@@ -324,6 +400,7 @@ function Forja() {
       no="Quitarlas de este dispositivo"
       onSi={() => { preguntaSens.resolver(true); setPreguntaSens(null); }}
       onNo={() => { preguntaSens.resolver(false); setPreguntaSens(null); }}
+      onAtras={() => {}} // hay que elegir: borrar respuestas o subirlas no puede ser el resultado de ir atrás
     >
       <Text style={e.resumen}>
         Este dispositivo tiene respuestas guardadas de «¿Cómo ha ido?» y «Me dolió algo» ({preguntaSens.n} {preguntaSens.n === 1 ? 'entreno' : 'entrenos'}). Sin tu consentimiento no se suben a tu cuenta. Puedes activar la opción (es opcional y puedes retirarla en Ajustes → Privacidad) o quitarlas de este dispositivo. Si las quitas, siguen en la copia previa a la beta de este dispositivo.
@@ -382,7 +459,9 @@ function Forja() {
 
   const terminar = () => {
     if (!datos.activo) return;
-    const sesion = cerrarActivo(datos.activo);
+    const activo = datos.activo;
+    const prudente = dolorReciente(datos);
+    const sesion = cerrarActivo(activo, (x, serie) => referenciaSerie(activo, x, serie, datos.sesiones, prudente)); // lo que se veía en gris
     const todas = sesion.ejercicios.flatMap((x) => x.series);
     const records = sesion.ejercicios
       .filter((x) => {
@@ -406,6 +485,29 @@ function Forja() {
   return (
     <SafeAreaView style={e.raiz}>
       <StatusBar style={c.oscuro ? 'light' : 'dark'} />
+      {sinSitio ? (
+        <View style={{ padding: 12, gap: 8 }}>
+          <Aviso tipo="error" texto="No queda sitio en este navegador: lo que registres ahora NO se está guardando en este dispositivo. Guarda una copia y libera espacio." />
+          {Platform.OS === 'web' ? <Pildora chica texto="Guardar una copia" onPress={() => exportarCopia(JSON.stringify(datos))} /> : null}
+        </View>
+      ) : null}
+      {danada && !datos.activo ? (
+        <View style={{ padding: 12, gap: 8 }}>
+          <Aviso texto="Parte de lo que había guardado en este dispositivo estaba dañado y no se ha podido leer. Lo demás sigue aquí, y el original se ha apartado sin borrarlo." />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {Platform.OS === 'web' ? <Pildora chica texto="Descargar el original" onPress={() => exportarCopia(danada)} /> : null}
+            <Pildora
+              chica
+              tipo="neutro"
+              texto="Entendido"
+              onPress={() => {
+                void AsyncStorage.setItem(DANADO_VISTO, String(danada.length)).catch(() => {}); // sigue en Ajustes → FORJA BETA
+                setDanada(null);
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
       {version?.hayNueva && !datos.activo ? <BannerVersion obligatoria={version.obligatoria} onActualizar={() => window.location.reload()} /> : null}
       {datos.activo ? (
         <Entreno
@@ -422,20 +524,20 @@ function Forja() {
           prudente={dolorReciente(datos)}
         />
       ) : (
-        <>
-          <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, flexDirection: enAncho ? 'row-reverse' : 'column' }}>
+          <View ref={contenido} style={{ flex: 1 }}>
             {pestana === 'coach' ? (
               <Coach
                 datos={datos}
                 onActualizar={(f) => setDatos((d) => (d ? f(d) : d))}
-                cuenta={nubeActiva ? { email: usuario?.email ?? null, estado: estadoNube, onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: () => salir(true) } : null}
+                cuenta={nubeActiva ? { email: usuario?.email ?? null, estado: estadoNube, saliendo: salida === 'guardando', onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: () => salir(true) } : null}
                 onPerfil={guardarPerfil}
                 onPeso={(kg) =>
                   setDatos({ ...datos, pesos: conPeso(datos, kg), perfil: datos.perfil ? { ...datos.perfil, peso: kg } : null })
                 }
                 onEmpezar={empezar}
                 onAjustar={(a) => setDatos({ ...datos, rutinas: a.rutinas, perfil: a.perfil })}
-                onRestaurar={(copia) => setDatos(conservarDecision(fusionarProgreso({ ...datos, ...copia, activo: null }, datos), datos))}
+                onRestaurar={(copia) => setDatos(conservarDecision(fusionarProgreso({ ...datos, ...limpiar(copia), activo: null }, datos), datos))}
                 onDescarga={(hasta) => setDatos({ ...datos, perfil: datos.perfil ? { ...datos.perfil, descargaHasta: hasta } : null })}
                 onMedida={(zona, cm) => {
                   const hoy = claveDia();
@@ -458,7 +560,6 @@ function Forja() {
             ) : pestana === 'comida' ? (
               <Comida
                 datos={datos}
-                onCambio={(dia, items) => setDatos({ ...datos, comida: { ...datos.comida, [dia]: items } })}
                 onActualizar={(f) => setDatos((d) => (d ? f(d) : d))}
               />
             ) : pestana === 'rutinas' ? (
@@ -493,15 +594,17 @@ function Forja() {
               />
             )}
           </View>
-          <View style={e.pestanas} accessibilityRole="tablist">
-            <Pestana icono="🏠" texto="Coach" activa={pestana === 'coach'} onPress={() => setPestana('coach')} />
-            <Pestana icono="📋" texto="Rutinas" activa={pestana === 'rutinas'} onPress={() => setPestana('rutinas')} />
-            <Pestana icono="🍽️" texto="Comida" activa={pestana === 'comida'} onPress={() => setPestana('comida')} />
-            <Pestana icono="🏆" texto="Arena" activa={pestana === 'arena'} onPress={() => setPestana('arena')} />
-            <Pestana icono="📈" texto="Progreso" activa={pestana === 'progreso'} onPress={() => setPestana('progreso')} />
+          <View style={enAncho ? e.lateral : e.pestanas}>
+            {enAncho ? <Text style={e.marca}>FORJA</Text> : null}
+            <View style={enAncho ? { gap: 6 } : e.fila} role="tablist" aria-label="Secciones">
+              {SECCIONES.map(([id, texto]) => (
+                <Pestana key={id} icono={id} texto={texto} ancha={enAncho} activa={pestana === id} onPress={() => (pestana === id ? subirArriba(contenido.current) : setPestana(id))} />
+              ))}
+            </View>
           </View>
-        </>
+        </View>
       )}
+      <Avisos abajo={entrenando || enAncho ? sobreElBorde(20) : sobreElBorde(88)} />
       {nuevas.length ? (
         <NuevasMedallas
           lista={nuevas}
@@ -534,6 +637,7 @@ function Forja() {
           no="Cerrar y perder lo último"
           onSi={() => setSalida(null)}
           onNo={() => void salir(false, true)}
+          onAtras={() => setSalida(null)}
         />
       ) : null}
       {importar ? (
@@ -543,12 +647,14 @@ function Forja() {
           no="No importar"
           onSi={() => {
             setDatosCrudo((d) => (d ? fusionarDatos(d, sinConsentimientoAjeno(importar)) : sinConsentimientoAjeno(importar)));
+            void AsyncStorage.multiRemove([PREGUNTAR_OTRA, OTRA_CUENTA]).catch(() => {});
             setImportar(null);
           }}
           onNo={() => {
-            AsyncStorage.setItem('mi-gym:v1:otra-cuenta', JSON.stringify(importar)).catch(() => {});
+            void AsyncStorage.removeItem(PREGUNTAR_OTRA).catch(() => {}); // la copia aparte se queda (Ajustes → FORJA BETA)
             setImportar(null);
           }}
+          onAtras={() => setImportar(null)} // sin contestar: se vuelve a preguntar la próxima vez
         >
           <Text style={e.resumen}>
             Este dispositivo tenía datos ({importar.sesiones.length} {importar.sesiones.length === 1 ? 'entreno' : 'entrenos'}, {importar.rutinas.length} {importar.rutinas.length === 1 ? 'rutina' : 'rutinas'}) que no son de esta cuenta. Si son tuyos, impórtalos y se mezclarán con los de tu cuenta sin borrar nada. Si no, déjalos fuera: se guarda una copia aparte en el dispositivo.
@@ -575,7 +681,7 @@ function Forja() {
       {resumen ? (
         <Dialogo titulo="¡Entreno guardado!" si="Listo" onSi={() => setResumen(null)}>
           <Text style={e.resumen}>
-            {resumen.minutos} min · {resumen.series} {resumen.series === 1 ? 'serie' : 'series'} ·{formatoNum(resumen.kilos)} kg levantados
+            {resumen.minutos} min · {resumen.series} {resumen.series === 1 ? 'serie' : 'series'} · {Math.round(resumen.kilos).toLocaleString('es')} kg levantados
           </Text>
           {resumen.records.map((r) => (
             <Text key={r} style={e.record}>Nuevo récord · {r}</Text>
@@ -596,7 +702,7 @@ const Opciones3 = ({ valor, textos, onCambio }: { valor: Nivel3; textos: string[
         key={t}
         accessibilityRole="button"
         accessibilityLabel={t}
-        accessibilityState={{ selected: valor === i }}
+        {...elegido(valor === i)}
         onPress={() => onCambio(i as Nivel3)}
         style={[e.opcion3, valor === i && { backgroundColor: c.oro }]}
       >
@@ -606,18 +712,32 @@ const Opciones3 = ({ valor, textos, onCambio }: { valor: Nivel3; textos: string[
   </View>
 );
 
-const Pestana = ({ icono, texto, activa, onPress }: { icono: string; texto: string; activa: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="tab" accessibilityLabel={texto} accessibilityState={{ selected: activa }} onPress={onPress} style={e.pestana}>
-    <View style={[e.pestanaIcono, activa && { backgroundColor: c.acentoSuave }]}>
-      <Text style={{ fontSize: 19, opacity: activa ? 1 : 0.6 }}>{icono}</Text>
+type Seccion = 'coach' | 'rutinas' | 'comida' | 'arena' | 'progreso';
+const SECCIONES: [Seccion & NombreIcono, string][] = [['coach', 'Coach'], ['rutinas', 'Rutinas'], ['comida', 'Comida'], ['arena', 'Arena'], ['progreso', 'Progreso']];
+
+// Tocar la pestaña en la que ya estás lleva al principio, como en cualquier app del móvil.
+function subirArriba(nodo: unknown) {
+  if (Platform.OS !== 'web' || !nodo) return;
+  for (const x of (nodo as HTMLElement).querySelectorAll<HTMLElement>('div')) if (x.scrollTop > 0) x.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+const Pestana = ({ icono, texto, activa, ancha, onPress }: { icono: NombreIcono; texto: string; activa: boolean; ancha: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="tab" accessibilityLabel={texto} aria-selected={activa} onPress={onPress} style={({ pressed }) => [ancha ? e.pestanaAncha : e.pestana, ancha && activa && { backgroundColor: c.acentoSuave }, pressed && { opacity: 0.7 }]}>
+    <View style={[!ancha && e.pestanaIcono, !ancha && activa && { backgroundColor: c.acentoSuave }]}>
+      <Icono nombre={icono} color={activa ? c.oro : c.suave} />
     </View>
-    <Text style={[e.pestanaTexto, activa && { color: c.oro }]} numberOfLines={1}>{texto}</Text>
+    <Text style={[ancha ? e.pestanaTextoAncho : e.pestanaTexto, activa && { color: c.oro }]} numberOfLines={1}>{texto}</Text>
   </Pressable>
 );
 
 const e = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: c.fondo },
-  pestanas: { flexDirection: 'row', gap: 2, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.tarjeta },
+  pestanas: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.tarjeta },
+  fila: { flexDirection: 'row', gap: 2 },
+  lateral: { width: 216, paddingHorizontal: 12, paddingTop: 24, gap: 22, borderRightWidth: 1, borderRightColor: c.borde, backgroundColor: c.tarjeta },
+  marca: { color: c.oro, fontSize: 28, fontWeight: '900', letterSpacing: -0.8, paddingHorizontal: 14 },
+  pestanaAncha: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14 },
+  pestanaTextoAncho: { color: c.suave, fontSize: tam(16), fontWeight: '800' },
   pestana: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pestanaIcono: { width: 52, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pestanaTexto: { color: c.suave, fontSize: Math.min(tam(12), 14), fontWeight: '800' },

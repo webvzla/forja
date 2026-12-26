@@ -1,20 +1,73 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
-import { useState } from 'react';
+import { ComponentRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Datos, Stock, aNumero, claveDia, formatoNum, nuevoId } from './datos';
+import { Datos, Stock, aCantidad, aNumero, claveDia, formatoNum, nuevoId } from './datos';
 import {
-  ALERGIAS, Preferencias, Receta, Tipo, Unidad, buscarIngrediente, crearAlimento, diasDeProteina, diasParaCaducar, fechaCorta,
-  generarMenu, generarReceta, leerTextoTicket, listaCompra, parsearFecha, porId, prohibidos, seAcaba, sugerirIngredientes, textoCantidad,
+  ALERGIAS, DelMenu, Preferencias, Receta, Tipo, Unidad, buscarIngrediente, cocinarReceta, crearAlimento, diasDeProteina, diasParaCaducar, fechaEscrita,
+  generarMenu, generarReceta, leerTextoTicket, listaCompra, parsearFecha, porId, prohibidos, revertir, seAcaba, sugerirIngredientes, textoCantidad,
 } from './alimentos';
 import { NOMBRE_DIA, diaHoy, nutricion } from './reglas';
 import { compartirTexto, elegirArchivo, leerTicket } from './web';
 import { LineaTicket, leerTicketIA, recetaIA, textoError } from './IA';
 import { iaActiva, usuarioActual } from './nube';
 import { metaDia, rankingProteina } from './calculos';
-import { Campo, Dialogo, Pildora, Tarjeta, c, tam } from './ui';
+import { avisar } from './Avisos';
+import { useAtras } from './atras';
+import { BotonRedondo, Campo, Chip, Dialogo, Encabezado, Pildora, Seccion, Tarjeta, c, elegido, tam } from './ui';
 
 type Actualizar = (f: (d: Datos) => Datos) => void;
-export type Preset = { ids: string[]; variante: number; dia: number; comida: number; n: number };
+type Preset = DelMenu & { variante: number };
+
+// ---------- Borradores ----------
+// Lo que estás escribiendo, la receta abierta y por dónde ibas se conservan al cambiar de pestaña mientras la app siga abierta (App.tsx
+// desmonta la pantalla). No se guarda en el dispositivo ni viaja a la nube.
+const memoria = new Map<string, unknown>();
+const oyentes = new Set<() => void>();
+const oir = (f: () => void) => {
+  oyentes.add(f);
+  return () => void oyentes.delete(f);
+};
+const recordar = (clave: string, valor: unknown) => {
+  memoria.set(clave, valor);
+  oyentes.forEach((f) => f());
+};
+// Al cerrar la sesión: lo que escribió una persona no se le enseña a la siguiente.
+export const olvidarBorradores = () => {
+  memoria.clear();
+  oyentes.forEach((f) => f());
+};
+// Como `useState`, pero sobrevive al cambio de pestaña. `inicial` tiene que ser siempre el mismo valor (texto, número o constante).
+export function useRecordado<T>(clave: string, inicial: T) {
+  const valor = useSyncExternalStore(oir, () => (memoria.has(clave) ? (memoria.get(clave) as T) : inicial));
+  return [valor, (x: T) => recordar(clave, x)] as const;
+}
+// Vuelve a la altura de la pantalla en la que estabas.
+function useAltura(clave: string) {
+  const pantalla = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    const y = memoria.get(clave) as number | undefined;
+    if (y) pantalla.current?.scrollTo({ y, animated: false });
+  }, [clave]);
+  return {
+    ref: pantalla,
+    scrollEventThrottle: 100,
+    onScroll: (ev: { nativeEvent: { contentOffset: { y: number } } }) => {
+      if (pantalla.current) memoria.set(clave, ev.nativeEvent.contentOffset.y); // el último aviso puede llegar con la pantalla ya quitada
+    },
+  };
+}
+
+// Hace un cambio en los datos y devuelve cómo deshacer justo ese cambio (para `avisar(texto, deshacer)`).
+export function aplicar(onActualizar: Actualizar, cambio: (d: Datos) => Datos) {
+  let antes: Datos | null = null;
+  let despues: Datos | null = null;
+  onActualizar((d) => {
+    antes = d;
+    despues = cambio(d);
+    return despues;
+  });
+  return () => onActualizar((d) => (antes && despues ? revertir(d, antes, despues) : d));
+}
 
 const sumar = (despensa: Stock[], ing: string, cantidad: number) =>
   despensa.some((s) => s.ing === ing)
@@ -24,29 +77,17 @@ const sumar = (despensa: Stock[], ing: string, cantidad: number) =>
 function Chips<T extends string>(p: { opciones: [T, string][]; activo: (v: T) => boolean; onPulsar: (v: T) => void }) {
   return (
     <View style={e.chips}>
-      {p.opciones.map(([v, texto]) => {
-        const on = p.activo(v);
-        return (
-          <Pressable
-            key={v}
-            accessibilityRole="button"
-            accessibilityLabel={texto}
-            accessibilityState={{ selected: on }}
-            onPress={() => p.onPulsar(v)}
-            style={[e.chip, on && { backgroundColor: c.oro }]}
-          >
-            <Text style={[e.chipTexto, on && { color: c.sobreOro }]}>{texto}</Text>
-          </Pressable>
-        );
-      })}
+      {p.opciones.map(([v, texto]) => <Chip key={v} texto={texto} activo={p.activo(v)} onPress={() => p.onPulsar(v)} />)}
     </View>
   );
 }
 
 function FilaStock(p: { s: Stock; onCantidad: (n: number) => void; onCaduca: (f?: string) => void; onQuitar: () => void }) {
   const ing = porId(p.s.ing);
-  const [texto, setTexto] = useState(String(p.s.cantidad));
-  const [fecha, setFecha] = useState(p.s.caduca ? fechaCorta(p.s.caduca) : '');
+  // Lo que se está escribiendo; `null` = se ve lo guardado.
+  const [cantidad, setCantidad] = useState<string | null>(null);
+  const [fecha, setFecha] = useState<string | null>(null);
+  const [fechaMala, setFechaMala] = useState(false);
   if (!ing) return null;
   const dias = diasParaCaducar(p.s);
   const aviso = dias === null ? null : dias < 0 ? 'Caducado' : dias === 0 ? 'Caduca hoy' : dias <= 3 ? `Caduca en ${dias} ${dias === 1 ? 'día' : 'días'}` : null;
@@ -62,12 +103,11 @@ function FilaStock(p: { s: Stock; onCantidad: (n: number) => void; onCaduca: (f?
           accessibilityLabel={`Cantidad de ${ing.nombre}`}
           style={e.cantidad}
           keyboardType="decimal-pad"
-          value={texto}
-          onChangeText={setTexto}
+          value={cantidad ?? formatoNum(p.s.cantidad)}
+          onChangeText={setCantidad}
           onBlur={() => {
-            const n = aNumero(texto);
-            setTexto(String(n));
-            p.onCantidad(n);
+            if (cantidad?.trim()) p.onCantidad(aCantidad(cantidad));
+            setCantidad(null);
           }}
         />
         <Text style={e.unidad}>{ing.unidad}</Text>
@@ -79,36 +119,47 @@ function FilaStock(p: { s: Stock; onCantidad: (n: number) => void; onCaduca: (f?
         <Text style={e.sub}>Caduca</Text>
         <Campo
           accessibilityLabel={`Caducidad de ${ing.nombre}`}
-          style={e.cantidad}
+          {...({ 'aria-invalid': fechaMala } as object)}
+          style={[e.fecha, fechaMala && { borderWidth: 1.5, borderColor: c.rojo }]}
           placeholder="dd/mm"
-          value={fecha}
-          onChangeText={setFecha}
+          value={fecha ?? (p.s.caduca ? fechaEscrita(p.s.caduca) : '')}
+          onChangeText={(t) => {
+            setFecha(t);
+            setFechaMala(false);
+          }}
           onBlur={() => {
-            if (!fecha.trim()) return p.onCaduca(undefined);
-            const f = parsearFecha(fecha);
-            if (f) p.onCaduca(f);
-            else setFecha(p.s.caduca ? fechaCorta(p.s.caduca) : '');
+            if (fecha === null) return;
+            const f = parsearFecha(fecha) ?? undefined;
+            if (fecha.trim() && !f) return setFechaMala(true); // se queda escrita para poder corregirla
+            p.onCaduca(f);
+            setFecha(null);
           }}
         />
       </View>
+      {fechaMala ? (
+        <Text role="alert" style={[e.error, { paddingRight: 14 }]}>
+          «{fecha?.trim()}» no es una fecha válida. Escribe el día y el mes (28/02) o añade también el año (28/02/27).
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const TIPOS: [Tipo, string][] = [['proteina', 'Proteína'], ['carbo', 'Carbohidrato'], ['verdura', 'Verdura'], ['fruta', 'Fruta'], ['lacteo', 'Lácteo'], ['grasa', 'Grasa']];
 const UNIDADES: [Unidad, string][] = [['g', 'Gramos'], ['ml', 'Mililitros'], ['ud', 'Unidades']];
+const SIN_VALORES = { de: '', p: '', kcal: '', h: '', g: '' }; // `de`: de qué alimento son
 
 export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualizar: Actualizar }) {
-  const [estado, setEstado] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const [revision, setRevision] = useState<{ items: LineaTicket[]; ignoradas: number; ia?: boolean } | null>(null);
-  const [nombre, setNombre] = useState('');
-  const [cantidad, setCantidad] = useState('');
-  const [aviso, setAviso] = useState('');
-  const [nuevo, setNuevo] = useState<string | null>(null);
-  const [tipo, setTipo] = useState<Tipo>('proteina');
-  const [unidad, setUnidad] = useState<Unidad>('g');
-  const [valores, setValores] = useState({ p: '', kcal: '', h: '', g: '' });
+  const altura = useAltura('despensa.altura');
+  const [estado, setEstado] = useRecordado<string | null>('despensa.estado', null); // el ticket se sigue leyendo aunque cambies de pestaña
+  const [error, setError] = useRecordado('despensa.error', '');
+  const [revision, setRevision] = useRecordado<{ items: LineaTicket[]; ignoradas: number; ia?: boolean } | null>('despensa.revision', null);
+  const [nombre, setNombre] = useRecordado('despensa.nombre', '');
+  const [cantidad, setCantidad] = useRecordado('despensa.cantidad', '');
+  const [nuevo, setNuevo] = useRecordado<string | null>('despensa.nuevo', null);
+  const [tipo, setTipo] = useRecordado<Tipo>('despensa.tipo', 'proteina');
+  const [unidad, setUnidad] = useRecordado<Unidad>('despensa.unidad', 'g');
+  const [valores, setValores] = useRecordado('despensa.valores', SIN_VALORES);
   const meta = d.perfil ? nutricion(d.perfil).proteina : 0;
   const dias = diasDeProteina(d.despensa, meta);
   const orden = [...d.despensa].sort((a, b) => (diasParaCaducar(a) ?? 9999) - (diasParaCaducar(b) ?? 9999));
@@ -146,50 +197,48 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
   const anadir = () => {
     const ing = buscarIngrediente(nombre);
     if (!ing) {
-      setAviso('');
+      // Los valores a medias solo valen para el alimento con el que se escribieron.
+      if (valores.de !== nombre.trim()) setValores({ ...SIN_VALORES, de: nombre.trim() });
       setNuevo(nombre.trim());
       return;
     }
-    const n = aNumero(cantidad) || ing.compra;
-    onActualizar((x) => ({ ...x, despensa: sumar(x.despensa, ing.id, n) }));
-    setAviso(`Añadido: ${ing.nombre}, ${textoCantidad(n, ing.unidad)}.`);
+    const n = aCantidad(cantidad) || ing.compra;
+    avisar(`Añadido: ${ing.nombre}, ${textoCantidad(n, ing.unidad)}`, aplicar(onActualizar, (x) => ({ ...x, despensa: sumar(x.despensa, ing.id, n) })));
     setNombre('');
     setCantidad('');
   };
 
   const guardarNuevo = () => {
-    const ing = crearAlimento(nuevo ?? '', tipo, unidad, [aNumero(valores.p), aNumero(valores.kcal), aNumero(valores.h), aNumero(valores.g)]);
-    const n = aNumero(cantidad) || ing.compra;
-    onActualizar((x) => ({ ...x, misAlimentos: [...x.misAlimentos, ing], despensa: sumar(x.despensa, ing.id, n) }));
-    setAviso(`Creado y añadido: ${ing.nombre}.`);
+    const ing = crearAlimento(nuevo ?? '', tipo, unidad, [aNumero(valores.p), aCantidad(valores.kcal), aNumero(valores.h), aNumero(valores.g)]);
+    const n = aCantidad(cantidad) || ing.compra;
+    avisar(`Creado y añadido: ${ing.nombre}`, aplicar(onActualizar, (x) => ({ ...x, misAlimentos: [...x.misAlimentos, ing], despensa: sumar(x.despensa, ing.id, n) })));
     setNuevo(null);
     setNombre('');
     setCantidad('');
-    setValores({ p: '', kcal: '', h: '', g: '' });
+    setValores(SIN_VALORES);
   };
 
   return (
-    <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+    <ScrollView {...altura} contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
       {Platform.OS === 'web' ? (
         <Tarjeta>
-          <Text style={e.titulo}>Escanea tu ticket</Text>
+          <Encabezado estilo={e.titulo}>Escanea tu ticket</Encabezado>
           <Text style={e.sub}>{iaActiva ? 'Foto recta y con buena luz. Con cuenta la lee la IA y reconoce cualquier producto; sin cuenta se lee en tu móvil.' : 'Foto recta y con buena luz. La imagen se lee en tu móvil y no se envía a ningún sitio.'}</Text>
           <Pildora texto={estado ?? 'Hacer foto del ticket'} deshabilitado={!!estado} onPress={escanear} />
-          {error ? <Text style={e.error}>{error}</Text> : null}
+          {error ? <Text role="alert" style={e.error}>{error}</Text> : null}
         </Tarjeta>
       ) : null}
 
       <Tarjeta>
-        <Text style={e.titulo}>Añadir a mano</Text>
+        <Encabezado estilo={e.titulo}>Añadir a mano</Encabezado>
         <Campo accessibilityLabel="Alimento" placeholder="Alimento (ej. pollo)" value={nombre} onChangeText={setNombre} />
         <View style={e.fila}>
           <Campo accessibilityLabel="Cantidad" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Cantidad (g, ml o ud)" value={cantidad} onChangeText={setCantidad} />
           <Pildora chica texto="Añadir" deshabilitado={!nombre.trim()} onPress={anadir} />
         </View>
-        {aviso ? <Text style={e.sub}>{aviso}</Text> : null}
       </Tarjeta>
 
-      <Text style={e.seccion}>Mi despensa</Text>
+      <Seccion>Mi despensa</Seccion>
       {meta > 0 && d.despensa.length ? (
         <Text style={e.sub}>Tienes proteína para unos {formatoNum(Math.round(dias * 10) / 10)} días de tu meta.</Text>
       ) : null}
@@ -200,7 +249,7 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
         const semana = meta * 7;
         return (
           <Tarjeta>
-            <Text style={e.titulo}>💶 Tu proteína más barata</Text>
+            <Encabezado nivel={3} estilo={e.titulo}>💶 Tu proteína más barata</Encabezado>
             {r.slice(0, 5).map((x, k) => (
               <View key={x.id} style={e.entre}>
                 <Text style={e.linea}>{k + 1}. {x.nombre}</Text>
@@ -219,11 +268,11 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
       })()}
       {orden.map((s) => (
         <FilaStock
-          key={`${s.ing}-${s.cantidad}`}
+          key={s.ing}
           s={s}
           onCantidad={(n) => onActualizar((x) => ({ ...x, despensa: x.despensa.map((y) => (y.ing === s.ing ? { ...y, cantidad: n } : y)) }))}
           onCaduca={(f) => onActualizar((x) => ({ ...x, despensa: x.despensa.map((y) => (y.ing === s.ing ? { ...y, caduca: f } : y)) }))}
-          onQuitar={() => onActualizar((x) => ({ ...x, despensa: x.despensa.filter((y) => y.ing !== s.ing) }))}
+          onQuitar={() => avisar(`Quitado de tu despensa: ${porId(s.ing)?.nombre}`, aplicar(onActualizar, (x) => ({ ...x, despensa: x.despensa.filter((y) => y.ing !== s.ing) })))}
         />
       ))}
 
@@ -236,19 +285,17 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
           onSi={guardarNuevo}
           onNo={() => setNuevo(null)}
         >
-          <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 10 }}>
-            <Chips opciones={TIPOS} activo={(v) => v === tipo} onPulsar={setTipo} />
-            <Chips opciones={UNIDADES} activo={(v) => v === unidad} onPulsar={setUnidad} />
-            <Text style={e.sub}>Valores por {unidad === 'ud' ? 'unidad' : `100 ${unidad}`}</Text>
-            <View style={e.fila}>
-              <Campo accessibilityLabel="Proteína del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Proteína" value={valores.p} onChangeText={(p) => setValores({ ...valores, p })} />
-              <Campo accessibilityLabel="Calorías del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Calorías" value={valores.kcal} onChangeText={(kcal) => setValores({ ...valores, kcal })} />
-            </View>
-            <View style={e.fila}>
-              <Campo accessibilityLabel="Carbohidratos del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Carbos" value={valores.h} onChangeText={(h) => setValores({ ...valores, h })} />
-              <Campo accessibilityLabel="Grasa del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Grasa" value={valores.g} onChangeText={(g) => setValores({ ...valores, g })} />
-            </View>
-          </ScrollView>
+          <Chips opciones={TIPOS} activo={(v) => v === tipo} onPulsar={setTipo} />
+          <Chips opciones={UNIDADES} activo={(v) => v === unidad} onPulsar={setUnidad} />
+          <Text style={e.sub}>Valores por {unidad === 'ud' ? 'unidad' : `100 ${unidad}`}</Text>
+          <View style={e.fila}>
+            <Campo accessibilityLabel="Proteína del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Proteína" value={valores.p} onChangeText={(p) => setValores({ ...valores, p })} />
+            <Campo accessibilityLabel="Calorías del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Calorías" value={valores.kcal} onChangeText={(kcal) => setValores({ ...valores, kcal })} />
+          </View>
+          <View style={e.fila}>
+            <Campo accessibilityLabel="Carbohidratos del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Carbos" value={valores.h} onChangeText={(h) => setValores({ ...valores, h })} />
+            <Campo accessibilityLabel="Grasa del alimento" style={{ flex: 1 }} keyboardType="decimal-pad" placeholder="Grasa" value={valores.g} onChangeText={(g) => setValores({ ...valores, g })} />
+          </View>
         </Dialogo>
       ) : null}
 
@@ -259,39 +306,41 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
           si="Guardar en la despensa"
           no="Descartar"
           onSi={() => {
-            const validos = revision.items.filter((it) => aNumero(it.cantidad) > 0);
+            const validos = revision.items.filter((it) => aCantidad(it.cantidad) > 0);
             onActualizar((x) => ({
               ...x,
               misAlimentos: [...x.misAlimentos, ...validos.flatMap((it) => (it.nuevo && !x.misAlimentos.some((m) => m.id === it.ing) ? [it.nuevo] : []))],
               precios: validos.reduce(
-                (acc, it) => (it.euros ? { ...acc, [it.ing]: { euros: it.euros, cantidad: aNumero(it.cantidad), fecha: Date.now() } } : acc),
+                (acc, it) => (it.euros ? { ...acc, [it.ing]: { euros: it.euros, cantidad: aCantidad(it.cantidad), fecha: Date.now() } } : acc),
                 x.precios ?? {},
               ),
               despensa: validos.reduce((acc, it) => {
-                const sumado = sumar(acc, it.ing, aNumero(it.cantidad));
+                const sumado = sumar(acc, it.ing, aCantidad(it.cantidad));
                 return it.caduca ? sumado.map((st) => (st.ing === it.ing && !st.caduca ? { ...st, caduca: it.caduca } : st)) : sumado;
               }, x.despensa),
             }));
+            avisar(`Guardado en tu despensa: ${validos.length} ${validos.length === 1 ? 'producto' : 'productos'}`);
             setRevision(null);
           }}
-          onNo={() => setRevision(null)}
+          onNo={() => {
+            avisar('Ticket descartado', () => setRevision(revision));
+            setRevision(null);
+          }}
         >
-          <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: 8 }}>
-            {revision.items.map((it, k) => (
-              <View key={it.ing} style={e.fila}>
-                <Text style={[e.nombre, { flex: 1 }]}>{porId(it.ing)?.nombre ?? it.nuevo?.nombre}{it.nuevo ? ' (nuevo)' : ''}</Text>
-                <Campo
-                  accessibilityLabel={`Cantidad comprada de ${porId(it.ing)?.nombre ?? it.nuevo?.nombre}`}
-                  style={e.cantidad}
-                  keyboardType="decimal-pad"
-                  value={it.cantidad}
-                  onChangeText={(t) => setRevision({ ...revision, items: revision.items.map((y, n) => (n === k ? { ...y, cantidad: t } : y)) })}
-                />
-                <Text style={e.unidad}>{porId(it.ing)?.unidad ?? it.nuevo?.unidad}</Text>
-                {it.euros ? <Text style={[e.unidad, { width: 52, textAlign: 'right' }]}>{it.euros.toFixed(2).replace('.', ',')} €</Text> : null}
-              </View>
-            ))}
-          </ScrollView>
+          {revision.items.map((it, k) => (
+            <View key={it.ing} style={e.fila}>
+              <Text style={[e.nombre, { flex: 1 }]}>{porId(it.ing)?.nombre ?? it.nuevo?.nombre}{it.nuevo ? ' (nuevo)' : ''}</Text>
+              <Campo
+                accessibilityLabel={`Cantidad comprada de ${porId(it.ing)?.nombre ?? it.nuevo?.nombre}`}
+                style={e.cantidad}
+                keyboardType="decimal-pad"
+                value={it.cantidad}
+                onChangeText={(t) => setRevision({ ...revision, items: revision.items.map((y, n) => (n === k ? { ...y, cantidad: t } : y)) })}
+              />
+              <Text style={e.unidad}>{porId(it.ing)?.unidad ?? it.nuevo?.unidad}</Text>
+              {it.euros ? <Text style={[e.unidad, { width: 52, textAlign: 'right' }]}>{it.euros.toFixed(2).replace('.', ',')} €</Text> : null}
+            </View>
+          ))}
         </Dialogo>
       ) : null}
     </ScrollView>
@@ -299,23 +348,23 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
 }
 
 function PanelPreferencias({ pref, onCambio }: { pref: Preferencias; onCambio: (p: Preferencias) => void }) {
-  const [texto, setTexto] = useState('');
+  const [texto, setTexto] = useRecordado('recetas.noGusta', '');
   const [aviso, setAviso] = useState('');
   return (
     <View style={{ gap: 10 }}>
-      <Text style={e.nombre}>Dieta</Text>
+      <Encabezado nivel={3} estilo={e.nombre}>Dieta</Encabezado>
       <Chips
         opciones={[['todo', 'Como de todo'], ['vegetariana', 'Vegetariana'], ['vegana', 'Vegana']]}
         activo={(v) => v === pref.dieta}
         onPulsar={(dieta) => onCambio({ ...pref, dieta })}
       />
-      <Text style={e.nombre}>Alergias</Text>
+      <Encabezado nivel={3} estilo={e.nombre}>Alergias</Encabezado>
       <Chips
         opciones={Object.keys(ALERGIAS).map((g): [string, string] => [g, g])}
         activo={(g) => pref.grupos.includes(g)}
         onPulsar={(g) => onCambio({ ...pref, grupos: pref.grupos.includes(g) ? pref.grupos.filter((x) => x !== g) : [...pref.grupos, g] })}
       />
-      <Text style={e.nombre}>No me gusta</Text>
+      <Encabezado nivel={3} estilo={e.nombre}>No me gusta</Encabezado>
       <View style={e.fila}>
         <Campo accessibilityLabel="Alimento que no te gusta" style={{ flex: 1 }} placeholder="Ej. cebolla" value={texto} onChangeText={setTexto} />
         <Pildora
@@ -332,32 +381,51 @@ function PanelPreferencias({ pref, onCambio }: { pref: Preferencias; onCambio: (
           }}
         />
       </View>
-      {aviso ? <Text style={e.error}>{aviso}</Text> : null}
+      {aviso ? <Text role="alert" style={e.error}>{aviso}</Text> : null}
       {pref.noGusta.length ? (
-        <Chips
-          opciones={pref.noGusta.map((id): [string, string] => [id, `${porId(id)?.nombre ?? id} ×`])}
-          activo={() => false}
-          onPulsar={(id) => onCambio({ ...pref, noGusta: pref.noGusta.filter((x) => x !== id) })}
-        />
+        <View style={e.chips}>
+          {pref.noGusta.map((id) => {
+            const como = porId(id)?.nombre ?? id;
+            return <Chip key={id} texto={`${como} ×`} etiqueta={`Quitar ${como} de lo que no te gusta`} onPress={() => onCambio({ ...pref, noGusta: pref.noGusta.filter((x) => x !== id) })} />;
+          })}
+        </View>
       ) : null}
       <Text style={e.nota}>Si tienes una alergia, revisa siempre las etiquetas: esto solo filtra los ingredientes de la app.</Text>
     </View>
   );
 }
 
-export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onActualizar: Actualizar; preset: Preset | null }) {
-  const [texto, setTexto] = useState('');
-  const [marcados, setMarcados] = useState<string[]>(preset?.ids ?? []);
-  const [activos, setActivos] = useState<string[]>(preset?.ids ?? []);
-  const [variante, setVariante] = useState(preset?.variante ?? 0);
-  const [raciones, setRaciones] = useState(1);
-  const [aviso, setAviso] = useState('');
-  const [origen, setOrigen] = useState(preset);
-  const [verPref, setVerPref] = useState(false);
-  const [hecha, setHecha] = useState<{ receta: Receta; deshacer: () => void } | null>(null);
-  const [deIA, setDeIA] = useState<Receta | null>(null);
-  const [pensando, setPensando] = useState(false);
+const NADA: string[] = [];
+const sinMovimiento = () => Platform.OS === 'web' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// Abre en Recetas un plato del menú (`Recetas` lo lee al dibujarse).
+function abrirDelMenu(x: Preset) {
+  recordar('recetas.marcados', x.ids);
+  recordar('recetas.activos', x.ids);
+  recordar('recetas.variante', x.variante);
+  recordar('recetas.raciones', 1);
+  recordar('recetas.origen', x);
+  recordar('recetas.deIA', null);
+  recordar('recetas.aviso', '');
+  recordar('recetas.mirar', 'receta');
+}
 
+export function Recetas({ datos: d, onActualizar, onVolverAlMenu }: { datos: Datos; onActualizar: Actualizar; onVolverAlMenu: () => void }) {
+  const altura = useAltura('recetas.altura');
+  const pantalla = altura.ref;
+  const tarjeta = useRef<ComponentRef<typeof View>>(null);
+  const [texto, setTexto] = useRecordado('recetas.texto', '');
+  const [marcados, setMarcados] = useRecordado('recetas.marcados', NADA);
+  const [activos, setActivos] = useRecordado('recetas.activos', NADA);
+  const [variante, setVariante] = useRecordado('recetas.variante', 0);
+  const [raciones, setRaciones] = useRecordado('recetas.raciones', 1);
+  const [aviso, setAviso] = useRecordado('recetas.aviso', '');
+  const [origen, setOrigen] = useRecordado<Preset | null>('recetas.origen', null);
+  const [verPref, setVerPref] = useRecordado('recetas.verPref', false);
+  const [hecha, setHecha] = useState<{ receta: Receta; deshacer: () => void } | null>(null);
+  const [deIA, setDeIA] = useRecordado<Receta | null>('recetas.deIA', null);
+  const [pensando, setPensando] = useRecordado('recetas.pensando', false);
+  // A dónde llevar la vista en cuanto se dibuje: a la receta que se acaba de abrir o a la lista que había antes de abrirla.
+  const [mirar, setMirar] = useRecordado<'' | 'receta' | 'lista'>('recetas.mirar', '');
   const meta = metaDia(d);
   const hoy = claveDia();
   const prohibido = prohibidos(d.preferencias);
@@ -383,6 +451,32 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
         }),
       }
     : plantilla;
+  const abierta = !!receta;
+
+  const irALaReceta = () => {
+    if (!abierta) recordar('recetas.alturaLista', memoria.get('recetas.altura') ?? 0);
+    setMirar('receta');
+  };
+  const cerrar = () => {
+    setActivos(NADA);
+    setDeIA(null);
+    setAviso('');
+    if (!origen) return setMirar('lista');
+    setOrigen(null);
+    setMarcados(NADA);
+    onVolverAlMenu();
+  };
+  useAtras(abierta ? cerrar : null);
+
+  useEffect(() => {
+    if (!mirar) return;
+    recordar('recetas.mirar', '');
+    if (mirar === 'lista') return pantalla.current?.scrollTo({ y: memoria.get('recetas.alturaLista') as number, animated: false });
+    const t = tarjeta.current;
+    t?.measure((_x, y) => pantalla.current?.scrollTo({ y: Math.max(0, y - 10), animated: !sinMovimiento() }));
+    // El lector de pantalla también va a la receta (y se cierra el teclado).
+    if (Platform.OS === 'web') (t as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+  }, [mirar, pantalla]);
 
   const conIA = async (extra?: string) => {
     setAviso('');
@@ -394,8 +488,10 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
       const taper = raciones >= 4 ? 'receta de meal prep que aguante bien 4 días en la nevera y se pueda recalentar (nada de lechuga ni fritos)' : '';
       setDeIA(await recetaIA({ d, ids, raciones, prohibido, pedido: [taper, extra, ...libres].filter(Boolean).join(', ') || undefined }));
       setOrigen(null);
+      irALaReceta();
     } catch (err) {
       setAviso(textoError(err));
+      if (abierta) irALaReceta(); // el aviso sale arriba de la receta
     }
     setPensando(false);
   };
@@ -415,6 +511,7 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
     setActivos(ids);
     setVariante(0);
     setOrigen(null);
+    irALaReceta();
   };
 
   const sugerir = () => {
@@ -426,53 +523,24 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
     setActivos(ids);
     setVariante(v);
     setOrigen(null);
+    irALaReceta();
   };
 
   const cocinar = (r: Receta) => {
-    const comidaId = nuevoId();
-    const sobraId = nuevoId();
-    const antes = { despensa: d.despensa, menu: d.menu };
-    const ref = origen;
-    onActualizar((x) => ({
-      ...x,
-      despensa: x.despensa
-        .map((s) => {
-          const l = r.lineas.find((y) => y.ing === s.ing);
-          return l ? { ...s, cantidad: Math.max(0, Math.round((s.cantidad - l.cantidad) * 100) / 100) } : s;
-        })
-        .filter((s) => s.cantidad > 0),
-      comida: { ...x.comida, [hoy]: [{ id: comidaId, nombre: r.titulo, proteina: r.p, kcal: r.kcal }, ...(x.comida[hoy] ?? [])] },
-      sobras: r.raciones > 1 ? [{ id: sobraId, titulo: r.titulo, raciones: r.raciones - 1, proteina: r.p, kcal: r.kcal, fecha: Date.now() }, ...x.sobras] : x.sobras,
-      menu: ref && x.menu
-        ? x.menu.map((m, i) => (i !== ref.dia ? m : { ...m, comidas: m.comidas.map((y, j) => (j === ref.comida ? { ...y, hecha: true } : y)) }))
-        : x.menu,
-      recetasHechas: [
-        { id: nuevoId(), titulo: r.titulo, ids: r.lineas.map((l) => l.ing), variante, fecha: Date.now() },
-        ...x.recetasHechas.filter((y) => y.titulo !== r.titulo),
-      ].slice(0, 15),
-    }));
-    setHecha({
-      receta: r,
-      deshacer: () =>
-        onActualizar((x) => ({
-          ...x,
-          despensa: antes.despensa,
-          menu: antes.menu,
-          comida: { ...x.comida, [hoy]: (x.comida[hoy] ?? []).filter((y) => y.id !== comidaId) },
-          sobras: x.sobras.filter((y) => y.id !== sobraId),
-        })),
-    });
-    setActivos([]);
-    setMarcados([]);
+    const x = { dia: claveDia(), variante, delMenu: origen, ahora: Date.now(), ids: [nuevoId(), nuevoId(), nuevoId()] as [string, string, string] };
+    setHecha({ receta: r, deshacer: aplicar(onActualizar, (y) => cocinarReceta(y, r, x)) });
+    setActivos(NADA);
+    setMarcados(NADA);
     setTexto('');
     setOrigen(null);
     setDeIA(null);
+    setAviso('');
   };
 
   return (
-    <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+    <ScrollView {...altura} contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
       <Tarjeta>
-        <Text style={e.titulo}>¿Qué cocinamos?</Text>
+        <Encabezado estilo={e.titulo}>¿Qué cocinamos?</Encabezado>
         {d.despensa.some((s) => !prohibido.has(s.ing)) ? (
           <Chips
             opciones={d.despensa.filter((s) => !prohibido.has(s.ing)).map((s): [string, string] => [s.ing, porId(s.ing)?.nombre ?? s.ing])}
@@ -490,74 +558,88 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
           onPress={() => setRaciones(raciones >= 4 ? 1 : 4)}
         />
         {iaActiva ? <Pildora texto={pensando ? 'La IA está cocinando…' : '✨ Receta con IA'} tipo="neutro" deshabilitado={pensando} onPress={() => conIA()} /> : null}
-        {aviso ? <Text style={e.error}>{aviso}</Text> : null}
+        {aviso && !abierta ? <Text role="alert" style={e.error}>{aviso}</Text> : null}
         <Pildora chica tipo="neutro" texto={verPref ? 'Ocultar alergias y gustos' : 'Alergias y gustos'} onPress={() => setVerPref(!verPref)} />
         {verPref ? <PanelPreferencias pref={d.preferencias} onCambio={(preferencias) => onActualizar((x) => ({ ...x, preferencias }))} /> : null}
       </Tarjeta>
 
       {receta ? (
-        <Tarjeta>
-          <Text style={e.receta}>{receta.titulo}</Text>
-          <Text style={e.sub}>{deIA ? `✨ Idea de la IA · ${receta.sabor}` : `Con ${receta.sabor}`}</Text>
-          <View style={e.macros}>
-            <Macro valor={Math.round(receta.kcal)} texto="kcal" />
-            <Macro valor={Math.round(receta.p)} texto="proteína" />
-            <Macro valor={Math.round(receta.h)} texto="carbos" />
-            <Macro valor={Math.round(receta.g)} texto="grasa" />
-          </View>
-          <Text style={e.sub}>Por ración{receta.raciones > 1 ? ` · las cantidades son para ${receta.raciones}` : ''}</Text>
-          {receta.nota ? <Text style={{ color: c.oro, fontSize: tam(15), lineHeight: tam(21) }}>{receta.nota}</Text> : null}
-
-          <View style={e.fila}>
-            <Text style={[e.nombre, { flex: 1 }]}>Raciones</Text>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable
-                key={n}
-                accessibilityRole="button"
-                accessibilityLabel={`${n} raciones`}
-                accessibilityState={{ selected: n === raciones }}
-                onPress={() => setRaciones(n)}
-                style={[e.racion, n === raciones && { backgroundColor: c.oro }]}
-              >
-                <Text style={[e.chipTexto, n === raciones && { color: c.sobreOro }]}>{n}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {raciones >= 4 ? (
-            <Text style={e.sub}>🥡 Modo táper: cocinas hoy y quedan {raciones - 1} tápers en Sobras. Aguantan unos 4 días en la nevera (o congélalos).</Text>
-          ) : null}
-
-          <Text style={e.titulo}>Ingredientes</Text>
-          {receta.lineas.map((l) => (
-            <View key={l.ing} style={e.entre}>
-              <Text style={e.linea}>{l.nombre}</Text>
-              <Text style={{ color: l.enStock ? c.verde : c.rojo, fontSize: tam(15), fontWeight: '700' }}>
-                {textoCantidad(l.cantidad, l.unidad)}{l.enStock ? '' : ' · te falta'}
-              </Text>
+        <View ref={tarjeta} role="region" tabIndex={-1} aria-label={receta.titulo} style={e.sinContorno}>
+          <Tarjeta>
+            <View style={[e.fila, { alignItems: 'flex-start' }]}>
+              <View style={{ flex: 1 }}>
+                <Encabezado estilo={e.receta}>{receta.titulo}</Encabezado>
+                <Text style={e.sub}>{deIA ? `✨ Idea de la IA · ${receta.sabor}` : `Con ${receta.sabor}`}</Text>
+              </View>
+              <BotonRedondo etiqueta={origen ? 'Cerrar la receta y volver al menú' : 'Cerrar la receta'} onPress={cerrar} texto="✕" />
             </View>
-          ))}
+            {aviso ? <Text role="alert" style={e.error}>{aviso}</Text> : null}
+            <View style={e.macros}>
+              <Macro valor={Math.round(receta.kcal)} texto="kcal" />
+              <Macro valor={Math.round(receta.p)} texto="proteína" />
+              <Macro valor={Math.round(receta.h)} texto="carbos" />
+              <Macro valor={Math.round(receta.g)} texto="grasa" />
+            </View>
+            <Text style={e.sub}>Por ración{receta.raciones > 1 ? ` · las cantidades son para ${receta.raciones}` : ''}</Text>
+            {receta.nota ? <Text style={{ color: c.oro, fontSize: tam(15), lineHeight: tam(21) }}>{receta.nota}</Text> : null}
 
-          <Text style={e.titulo}>Pasos</Text>
-          {receta.pasos.map((x, k) => (
-            <Text key={k} style={e.paso}>{k + 1}. {x}</Text>
-          ))}
+            <View style={e.raciones}>
+              <Text style={[e.nombre, { flexGrow: 1 }]}>Raciones</Text>
+              <View style={e.chips}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="button"
+                    accessibilityLabel={n === 1 ? '1 ración' : `${n} raciones`}
+                    {...elegido(n === raciones)}
+                    onPress={() => setRaciones(n)}
+                    style={[e.racion, n === raciones && { backgroundColor: c.oro }]}
+                  >
+                    <Text style={[e.racionTexto, n === raciones && { color: c.sobreOro }]}>{n}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
 
-          <Pildora texto="La hago" onPress={() => cocinar(receta)} />
-          <Pildora
-            texto={deIA ? (pensando ? 'Pensando…' : 'Otra idea de la IA') : 'Otra idea'}
-            tipo="neutro"
-            deshabilitado={pensando}
-            onPress={() => (deIA ? conIA(`algo distinto a "${deIA.titulo}"`) : setVariante(variante + 1))}
-          />
-          <Text style={e.nota}>
-            Al pulsar «La hago» se descuenta de tu despensa y se apunta una ración en tu comida de hoy.
-            {receta.raciones > 1 ? ' El resto queda en Sobras.' : ''}
-          </Text>
-        </Tarjeta>
+            {raciones >= 4 ? (
+              <Text style={e.sub}>🥡 Modo táper: cocinas hoy y quedan {raciones - 1} tápers en Sobras. Aguantan unos 4 días en la nevera (o congélalos).</Text>
+            ) : null}
+
+            <Encabezado nivel={3} estilo={e.titulo}>Ingredientes</Encabezado>
+            {receta.lineas.map((l) => (
+              <View key={l.ing} style={e.entre}>
+                <Text style={e.linea}>{l.nombre}</Text>
+                <Text style={{ color: l.enStock ? c.verde : c.rojo, fontSize: tam(15), fontWeight: '700' }}>
+                  {textoCantidad(l.cantidad, l.unidad)}{l.enStock ? '' : ' · te falta'}
+                </Text>
+              </View>
+            ))}
+
+            <Encabezado nivel={3} estilo={e.titulo}>Pasos</Encabezado>
+            {receta.pasos.map((x, k) => (
+              <Text key={k} style={e.paso}>{k + 1}. {x}</Text>
+            ))}
+
+            <Pildora texto="La hago" onPress={() => cocinar(receta)} />
+            <Pildora
+              texto={deIA ? (pensando ? 'Pensando…' : 'Otra idea de la IA') : 'Otra idea'}
+              tipo="neutro"
+              deshabilitado={pensando}
+              onPress={() => {
+                if (deIA) return void conIA(`algo distinto a "${deIA.titulo}"`);
+                setVariante(variante + 1);
+                irALaReceta();
+              }}
+            />
+            <Text style={e.nota}>
+              Al pulsar «La hago» se descuenta de tu despensa y se apunta una ración en tu comida de hoy.
+              {receta.raciones > 1 ? ' El resto queda en Sobras.' : ''}
+            </Text>
+          </Tarjeta>
+        </View>
       ) : null}
 
-      {d.recetasHechas.length ? <Text style={e.seccion}>Repetir</Text> : null}
+      {d.recetasHechas.length ? <Seccion>Repetir</Seccion> : null}
       {d.recetasHechas.map((r) => (
         <Pressable
           key={r.id}
@@ -568,6 +650,9 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
             setActivos(r.ids);
             setVariante(r.variante);
             setOrigen(null);
+            setDeIA(null);
+            setAviso('');
+            irALaReceta();
           }}
         >
           <Text style={[e.nombre, { flex: 1, paddingVertical: 12 }]}>{r.titulo}</Text>
@@ -579,23 +664,28 @@ export function Recetas({ datos: d, onActualizar, preset }: { datos: Datos; onAc
           titulo="¡Buen provecho!"
           mensaje={`Apuntado: ${Math.round(hecha.receta.kcal)} kcal y ${Math.round(hecha.receta.p)} g de proteína.${hecha.receta.raciones > 1 ? ` Raciones guardadas en Sobras: ${hecha.receta.raciones - 1}.` : ''}`}
           si="Listo"
-          no="Deshacer"
           onSi={() => setHecha(null)}
-          onNo={() => {
-            hecha.deshacer();
-            setHecha(null);
-          }}
         >
           {hecha.receta.lineas.filter((l) => l.enStock).map((l) => (
             <Text key={l.ing} style={e.linea}>− {textoCantidad(l.cantidad, l.unidad)} de {l.nombre.toLowerCase()}</Text>
           ))}
+          {/* Aquí y no como «no» del diálogo: así «atrás» y Escape equivalen a «Listo» y no borran lo que acabas de apuntar. */}
+          <Pildora
+            texto="Deshacer"
+            tipo="neutro"
+            onPress={() => {
+              hecha.deshacer();
+              setHecha(null);
+            }}
+          />
         </Dialogo>
       ) : null}
     </ScrollView>
   );
 }
 
-export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onActualizar: Actualizar; onCocinar: (p: Preset) => void }) {
+export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onActualizar: Actualizar; onCocinar: () => void }) {
+  const altura = useAltura('menu.altura');
   const [aviso, setAviso] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const meta = d.perfil ? nutricion(d.perfil) : null;
@@ -618,17 +708,17 @@ export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onAc
   const textoLista = compra.map((x) => `- ${porId(x.ing)?.nombre}: ${textoCantidad(x.comprar, porId(x.ing)!.unidad)}`).join('\n');
 
   return (
-    <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+    <ScrollView {...altura} contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
       <Tarjeta>
-        <Text style={e.titulo}>Menú de la semana</Text>
+        <Encabezado estilo={e.titulo}>Menú de la semana</Encabezado>
         <Text style={e.sub}>Usa primero lo que tienes y respeta tus alergias y gustos.</Text>
         <Pildora texto={d.menu ? 'Hacer otro menú' : 'Crear mi menú'} onPress={() => (d.menu ? setConfirmar(true) : crear())} />
-        {aviso ? <Text style={e.error}>{aviso}</Text> : null}
+        {aviso ? <Text role="alert" style={e.error}>{aviso}</Text> : null}
       </Tarjeta>
 
       {d.menu?.map((m, i) => (
         <Tarjeta key={i}>
-          <Text style={[e.titulo, m.dia === diaHoy() && { color: c.oro }]}>{NOMBRE_DIA[m.dia]}</Text>
+          <Encabezado nivel={3} estilo={{ ...e.titulo, ...(m.dia === diaHoy() && { color: c.oro }) }}>{NOMBRE_DIA[m.dia]}{m.dia === diaHoy() ? ' · hoy' : ''}</Encabezado>
           {m.comidas.map((x, j) => (
             <View key={j} style={e.fila}>
               <View style={{ flex: 1 }}>
@@ -638,14 +728,23 @@ export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onAc
               {x.hecha ? (
                 <Text style={{ color: c.verde, fontSize: tam(15), fontWeight: '800' }}>Hecho ✓</Text>
               ) : (
-                <Pildora chica tipo="neutro" texto="Ver" onPress={() => onCocinar({ ids: x.ids, variante: x.variante, dia: i, comida: j, n: Date.now() })} />
+                <Pildora
+                  chica
+                  tipo="neutro"
+                  texto="Ver"
+                  etiqueta={`Ver ${x.titulo}`}
+                  onPress={() => {
+                    abrirDelMenu({ ids: x.ids, variante: x.variante, dia: i, comida: j });
+                    onCocinar();
+                  }}
+                />
               )}
             </View>
           ))}
         </Tarjeta>
       ))}
 
-      {d.menu ? <Text style={e.seccion}>Lista de la compra</Text> : null}
+      {d.menu ? <Seccion>Lista de la compra</Seccion> : null}
       {d.menu && !compra.length ? <Text style={e.sub}>Tienes todo lo necesario para este menú.</Text> : null}
       {compra.map((x) => (
         <View key={x.ing} style={e.item}>
@@ -654,7 +753,18 @@ export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onAc
             <Text style={e.sub}>Comprar {textoCantidad(x.comprar, porId(x.ing)!.unidad)}</Text>
           </View>
           <View style={{ paddingRight: 8 }}>
-            <Pildora chica tipo="neutro" texto="Comprado" onPress={() => onActualizar((y) => ({ ...y, despensa: sumar(y.despensa, x.ing, x.comprar) }))} />
+            <Pildora
+              chica
+              tipo="neutro"
+              texto="Comprado"
+              etiqueta={`Comprado: ${porId(x.ing)?.nombre}`}
+              onPress={() =>
+                avisar(
+                  `En tu despensa: ${porId(x.ing)?.nombre}, ${textoCantidad(x.comprar, porId(x.ing)!.unidad)}`,
+                  aplicar(onActualizar, (y) => ({ ...y, despensa: sumar(y.despensa, x.ing, x.comprar) })),
+                )
+              }
+            />
           </View>
         </View>
       ))}
@@ -665,7 +775,7 @@ export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onAc
           texto="Compartir lista"
           onPress={async () => {
             const r = await compartirTexto(`Lista de la compra\n${textoLista}`);
-            if (r === 'copiado') setAviso('Lista copiada.');
+            if (r === 'copiado') avisar('Lista copiada');
           }}
         />
       ) : null}
@@ -688,32 +798,33 @@ export function Menu({ datos: d, onActualizar, onCocinar }: { datos: Datos; onAc
 }
 
 const Macro = ({ valor, texto }: { valor: number; texto: string }) => (
-  <View style={{ flex: 1, alignItems: 'center' }}>
+  <View style={{ flexGrow: 1, minWidth: '20%', alignItems: 'center' }}>
     <Text style={e.valor}>{valor}</Text>
     <Text style={e.sub}>{texto}</Text>
   </View>
 );
 
 const e = StyleSheet.create({
-  pagina: { padding: 16, gap: 14, paddingBottom: 32 },
+  sinContorno: { outlineWidth: 0 },
+  pagina: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   error: { color: c.rojo, fontSize: tam(15), lineHeight: tam(21) },
   titulo: { color: c.texto, fontSize: tam(18), fontWeight: '800' },
   receta: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
-  seccion: { color: c.texto, fontSize: tam(21), fontWeight: '900', marginTop: 6 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  entre: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 10 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.tarjeta, borderRadius: 16, paddingLeft: 14, paddingVertical: 6 },
   itemColumna: { backgroundColor: c.tarjeta, borderRadius: 16, paddingLeft: 14, paddingVertical: 8, gap: 6 },
   nombre: { color: c.texto, fontSize: tam(16), fontWeight: '800' },
   cantidad: { width: 78, textAlign: 'center' },
+  fecha: { width: tam(112), textAlign: 'center' },
   unidad: { color: c.suave, fontSize: tam(14), width: 24 },
   quitar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: c.campo, borderRadius: 999, paddingHorizontal: 14, minHeight: 42, justifyContent: 'center' },
-  chipTexto: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
+  raciones: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6 },
   racion: { backgroundColor: c.campo, borderRadius: 999, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  macros: { flexDirection: 'row', marginVertical: 4 },
+  racionTexto: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
+  macros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, marginVertical: 4 },
   valor: { color: c.oro, fontSize: tam(24), fontWeight: '900' },
   linea: { color: c.texto, fontSize: tam(15), lineHeight: tam(21), flexShrink: 1 },
   paso: { color: c.texto, fontSize: tam(16), lineHeight: tam(23) },

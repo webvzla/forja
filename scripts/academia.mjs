@@ -8,7 +8,8 @@ const bib = readFileSync('src/biblioteca.ts', 'utf8');
 const rutinas = [...new Set([...reglas.matchAll(/n: '([^']+)'/g)].map((m) => m[1]))];
 const fichas = new Set([...bib.matchAll(/^ {2}(?:'([^']+)'|([A-Za-zÁÉÍÓÚáéíóúñÑ]+)): \{$/gm)].map((m) => m[1] ?? m[2]).filter((n) => n !== 'everkinetic' && n !== 'forja'));
 const errores = [];
-for (const n of rutinas) if (!fichas.has(n)) errores.push(`sin ficha: ${n}`);
+const parecidos = new Map([...(bib.match(/const PARECIDO[^{]*\{(.*)\};/)?.[1] ?? '').matchAll(/'([^']+)': '([^']+)'/g)].map((m) => [m[1], m[2]]));
+for (const n of rutinas) if (!fichas.has(parecidos.get(n) ?? n)) errores.push(`sin ficha: ${n}`);
 for (const linea of bib.matchAll(/alternativas: \[(.*)\],$/gm)) {
   for (const m of linea[1].matchAll(/\['([^']+)', '/g)) if (!fichas.has(m[1])) errores.push(`alternativa sin ficha: ${m[1]}`);
 }

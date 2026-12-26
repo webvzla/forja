@@ -17,7 +17,7 @@ type Modo = 'entrar' | 'registro' | 'olvido' | 'nueva';
 
 function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8}>
+    <Pressable accessibilityRole="link" onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}>
       <Text style={e.enlace}>{texto}</Text>
     </Pressable>
   );
@@ -170,7 +170,7 @@ export function Cuenta(p: { modoInicial?: Modo; invitacion?: string | null; onLi
 
 function Casilla({ valor, onCambio, etiqueta, children }: { valor: boolean; onCambio: (v: boolean) => void; etiqueta: string; children: string }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityLabel={etiqueta} accessibilityState={{ checked: valor }} onPress={() => onCambio(!valor)} style={e.casilla}>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={etiqueta} aria-checked={valor} onPress={() => onCambio(!valor)} style={e.casilla}>
       <View style={[e.caja, valor && { backgroundColor: c.oro }]}>{valor ? <Text style={{ color: c.sobreOro, fontWeight: '900' }}>✓</Text> : null}</View>
       <Text style={e.casillaTexto}>{children}</Text>
     </Pressable>

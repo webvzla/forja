@@ -2,12 +2,13 @@
 // FORJA ACADEMY: ficha visual de cada ejercicio («Cómo se hace»).
 // Se abre encima del entreno (no lo desmonta), así que series, pesos y repeticiones no se pierden.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { NOMBRE_MUSCULO } from './calculos';
 import { CREDITOS_VISUALES, type Ficha, NOMBRE_NIVEL, fichaDe, imagenes } from './biblioteca';
 import { MusculosEjercicio } from './Extras';
-import { Aviso, Seccion, Tarjeta, c, tam } from './ui';
+import { useAtras } from './atras';
+import { Aviso, BotonRedondo, Pantalla, Seccion, Tarjeta, c, elegido, tam } from './ui';
 
 const RITMOS = [
   [1600, 'Lento'],
@@ -85,7 +86,7 @@ function Demostracion({ ficha, onAmpliar }: { ficha: Ficha; onAmpliar: (i: numbe
         <Text style={e.lupa}>⤢</Text>
       </Pressable>
       {n > 1 ? (
-        <View style={e.progreso} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={e.progreso} aria-hidden>
           <Text style={e.progresoTexto}>Inicio</Text>
           <View style={e.progresoBarra}>
             <View style={[e.progresoRelleno, { width: `${(fase / (n - 1)) * 100}%` }]} />
@@ -116,20 +117,29 @@ function Demostracion({ ficha, onAmpliar }: { ficha: Ficha; onAmpliar: (i: numbe
 function Credito({ ficha }: { ficha: Ficha }) {
   const cr = CREDITOS_VISUALES[ficha.visual!.fuente];
   return (
-    <Text style={e.credito}>
-      Ilustración: {cr.autor}
-      {cr.url ? <>{' ('}<Text style={e.creditoEnlace} accessibilityRole="link" onPress={() => Linking.openURL(cr.url)}>origen</Text>)</> : null} ·{' '}
-      {cr.licenciaUrl ? <Text style={e.creditoEnlace} accessibilityRole="link" onPress={() => Linking.openURL(cr.licenciaUrl)}>{cr.licencia}</Text> : cr.licencia}
-      {' '}· {cr.cambios} Las ilustraciones son una guía de referencia, no sustituyen a un profesional.
-    </Text>
+    <View>
+      <Text style={e.credito}>
+        Ilustración: {cr.autor} · {cr.licenciaUrl ? '' : `${cr.licencia} · `}{cr.cambios} Las ilustraciones son una guía de referencia, no sustituyen a un profesional.
+      </Text>
+      <View style={e.enlaces}>
+        {cr.licenciaUrl ? <Enlace texto={cr.licencia} etiqueta={`Licencia ${cr.licencia}`} url={cr.licenciaUrl} /> : null}
+        {cr.url ? <Enlace texto="Origen de la ilustración" url={cr.url} /> : null}
+      </View>
+    </View>
   );
 }
 
+const Enlace = ({ texto, etiqueta, url }: { texto: string; etiqueta?: string; url: string }) => (
+  <Pressable accessibilityRole="link" accessibilityLabel={etiqueta ?? texto} onPress={() => Linking.openURL(url)} style={e.enlace}>
+    <Text style={e.creditoEnlace}>{texto}</Text>
+  </Pressable>
+);
+
 function Boton({ texto, onPress, activo, etiqueta }: { texto: string; onPress: () => void; activo?: boolean; etiqueta?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={etiqueta ?? texto} accessibilityState={{ selected: !!activo }} onPress={onPress} hitSlop={4}
+    <Pressable accessibilityRole="button" accessibilityLabel={etiqueta ?? texto} {...(activo === undefined ? {} : elegido(activo))} onPress={onPress} hitSlop={4}
       style={({ pressed }) => [e.boton, activo && { backgroundColor: c.acentoSuave, borderColor: c.oro }, pressed && { opacity: 0.7 }]}>
-      <Text style={[e.botonTexto, activo && { color: c.oro }]} numberOfLines={1}>{texto}</Text>
+      <Text style={[e.botonTexto, activo && { color: c.oro }]}>{texto}</Text>
     </Pressable>
   );
 }
@@ -139,8 +149,11 @@ function Ampliada({ ficha, inicio, onCerrar }: { ficha: Ficha; inicio: number; o
   const n = fotos.length;
   const [i, setI] = useState(Math.min(inicio, n - 1));
   const nombre = etiqueta(i, n, ficha.visual!.isometrico);
+  useAtras(onCerrar);
   return (
-    <Modal visible animationType="fade" onRequestClose={onCerrar}>
+    <Modal visible animationType="fade" onRequestClose={onCerrar} aria-label={`${ficha.nombre}, ilustración ampliada`}>
+      {/* El lienzo es blanco (son dibujos negros), pero detrás de la hora del iPhone se deja oscuro para que se lea. */}
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#111111' }}>
       <View style={e.ampliada}>
         <Text style={e.ampliadaTitulo}>{ficha.nombre} · {nombre}{n > 2 ? ` (${i + 1}/${n})` : ''}</Text>
         <Pressable accessibilityRole="imagebutton" accessibilityLabel={`${nombre}. Toca para avanzar.`} style={e.ampliadaLienzo} onPress={() => setI((i + 1) % n)}>
@@ -152,6 +165,7 @@ function Ampliada({ ficha, inicio, onCerrar }: { ficha: Ficha; inicio: number; o
           <Boton texto="✕ Cerrar" onPress={onCerrar} />
         </View>
       </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -165,24 +179,17 @@ export function FichaEjercicio({ nombre, onCerrar }: { nombre: string; onCerrar:
     setActual(n);
     desplazar.current?.scrollTo({ y: 0, animated: false });
   };
+  // En la ficha de una alternativa, «atrás» vuelve primero a la del ejercicio del que venías.
+  useAtras(actual !== nombre ? () => ir(nombre) : null);
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onCerrar}>
-      <View style={e.raiz}>
-        <View style={e.cabecera}>
-          <View style={{ flex: 1 }}>
-            <Text style={e.marca}>FORJA ACADEMY</Text>
-            <Text style={e.titulo} accessibilityRole="header">{ficha?.nombre ?? actual}</Text>
-          </View>
-          {actual !== nombre ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Volver a ${nombre}`} onPress={() => ir(nombre)} style={e.cerrar} hitSlop={8}>
-              <Text style={e.cerrarTexto}>↩</Text>
-            </Pressable>
-          ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar y volver al entreno" onPress={onCerrar} style={e.cerrar} hitSlop={8}>
-            <Text style={e.cerrarTexto}>✕</Text>
-          </Pressable>
-        </View>
+    <Pantalla
+      sobretitulo="FORJA ACADEMY"
+      titulo={ficha?.nombre ?? actual}
+      cerrar="Cerrar y volver al entreno"
+      onCerrar={onCerrar}
+      boton={actual !== nombre ? <BotonRedondo etiqueta={`Volver a ${nombre}`} texto="↩" onPress={() => ir(nombre)} /> : null}
+    >
         <ScrollView ref={desplazar as never} contentContainerStyle={e.pagina}>
           {!ficha ? (
             <Aviso tipo="info" texto="Este ejercicio aún no está en la biblioteca de FORJA Academy. Pídele ayuda a un profesional del gimnasio si tienes dudas." />
@@ -197,7 +204,7 @@ export function FichaEjercicio({ nombre, onCerrar }: { nombre: string; onCerrar:
                 {ficha.visual ? <Demostracion key={actual} ficha={ficha} onAmpliar={setAmpliar} /> : (
                   <Aviso tipo="info" texto="Falta contenido visual: aún no tenemos una demostración verificada y con licencia para este ejercicio. Sigue la explicación paso a paso." />
                 )}
-                {ficha.video ? null : <Text style={e.nota}>🎬 Vídeo: pendiente de material verificado con derechos de uso.</Text>}
+                {ficha.video ? null : <Text style={e.nota}>🎬 De este ejercicio aún no hay vídeo: guíate por el paso a paso.</Text>}
               </Tarjeta>
 
               <Seccion>Paso a paso</Seccion>
@@ -264,19 +271,12 @@ export function FichaEjercicio({ nombre, onCerrar }: { nombre: string; onCerrar:
           <View style={{ height: 24 }} />
         </ScrollView>
         {ampliar !== null && ficha?.visual ? <Ampliada ficha={ficha} inicio={ampliar} onCerrar={() => setAmpliar(null)} /> : null}
-      </View>
-    </Modal>
+    </Pantalla>
   );
 }
 
 const e = StyleSheet.create({
-  raiz: { flex: 1, backgroundColor: c.fondo },
-  cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  marca: { color: c.oro, fontSize: tam(12), fontWeight: '900', letterSpacing: 3 },
-  titulo: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
-  cerrar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
-  cerrarTexto: { color: c.texto, fontSize: tam(20), fontWeight: '900' },
-  pagina: { padding: 16, paddingTop: 4, gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  pagina: { padding: 16, paddingTop: 4, gap: 12, maxWidth: 672, width: '100%', alignSelf: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { color: c.suave, backgroundColor: c.campo, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, fontSize: tam(13), fontWeight: '700', overflow: 'hidden' },
   // Las ilustraciones son dibujos negros sobre blanco: van sobre un fondo claro en todos los temas.
@@ -290,14 +290,16 @@ const e = StyleSheet.create({
   etiquetaFaseTexto: { color: '#FFFFFF', fontSize: tam(13), fontWeight: '800' },
   lupa: { position: 'absolute', right: 10, top: 6, color: '#111111', fontSize: tam(22), fontWeight: '900' },
   controles: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  boton: { flexGrow: 1, flexBasis: 90, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.borde, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  boton: { flexGrow: 1, flexBasis: 'auto', minWidth: 84, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.borde, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   botonTexto: { color: c.texto, fontSize: tam(14), fontWeight: '800' },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18) },
-  credito: { color: c.suave, fontSize: tam(11), lineHeight: tam(16) },
-  creditoEnlace: { color: c.oro, textDecorationLine: 'underline' },
+  credito: { color: c.suave, fontSize: tam(12), lineHeight: tam(17) },
+  enlaces: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  enlace: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  creditoEnlace: { color: c.oro, fontSize: tam(13), textDecorationLine: 'underline' },
   texto: { color: c.texto, fontSize: tam(15), lineHeight: tam(22), flexShrink: 1 },
   paso: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  pasoNumero: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.oro, color: c.sobreOro, textAlign: 'center', lineHeight: 26, fontWeight: '900', fontSize: tam(14), overflow: 'hidden' },
+  pasoNumero: { flexShrink: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: c.oro, color: c.sobreOro, textAlign: 'center', lineHeight: 26, fontWeight: '900', fontSize: Math.min(tam(14), 16), overflow: 'hidden' },
   alternativa: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, minHeight: 44 },
   ampliada: { flex: 1, backgroundColor: '#FFFFFF', padding: 16, gap: 12, justifyContent: 'center' },
   ampliadaTitulo: { color: '#111111', fontSize: tam(18), fontWeight: '900', textAlign: 'center' },

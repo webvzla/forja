@@ -11,7 +11,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sinRespuestasNoPermitidas } from './consentimientos';
-import type { Datos } from './datos';
+import { Datos, limpiar } from './datos';
 import { esquemaMasNuevo, fusionarDatos } from './fusion';
 
 export type ResultadoSubida = {
@@ -93,5 +93,5 @@ export async function traerNovedades(sb: SupabaseClient, uid: string, vista: str
   const fila = data as Fila | null;
   if (!fila) return { datos: null, actualizado: null, error: null };
   if (esquemaMasNuevo(fila.datos)) return { datos: null, actualizado: fila.actualizado ?? null, error: errorEsquema() };
-  return { datos: fila.datos as Datos, actualizado: fila.actualizado ?? null, error: null };
+  return { datos: limpiar(fila.datos) as Datos, actualizado: fila.actualizado ?? null, error: null };
 }

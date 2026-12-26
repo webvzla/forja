@@ -7,7 +7,9 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
-const capas: (() => void)[] = [];
+// Lo que devuelve quien cierra: 'salir' = «si vuelves a ir atrás enseguida, sal de la app» (p. ej. en mitad de un entreno).
+type Cerrar = () => void | 'salir';
+const capas: Cerrar[] = [];
 const enWeb = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.history?.pushState;
 const esCentinela = (estado: unknown) => !!estado && typeof estado === 'object' && (estado as { forja?: string }).forja === 'atras';
 let puesto = enWeb && esCentinela(window.history.state); // al recargar la página, la entrada sigue en el historial
@@ -28,12 +30,12 @@ if (enWeb)
     puesto = false;
     const capa = capas[capas.length - 1];
     if (!capa) return window.history.back();
-    capa();
-    setTimeout(() => capas.length && poner(), 60); // cuando React ya ha quitado lo que se cerró
+    // Se vuelve a poner cuando React ya ha quitado lo que se cerró.
+    setTimeout(() => capas.length && poner(), capa() === 'salir' ? 3000 : 60);
   });
 
 // `cerrar` es lo que pasa al ir atrás mientras el componente esté en pantalla; con `null` no hace nada.
-export function useAtras(cerrar: (() => void) | null) {
+export function useAtras(cerrar: Cerrar | null) {
   const ultima = useRef(cerrar);
   useEffect(() => {
     ultima.current = cerrar;

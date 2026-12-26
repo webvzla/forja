@@ -6,9 +6,11 @@ import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Datos, claveDia, formatoNum, pesoMaximo } from './datos';
 import { Medalla, Musculo, NOMBRE_MUSCULO, discosPorLado, musculosSemana } from './calculos';
-import { inicioSemana, nutricion } from './reglas';
-import { Campo, Dialogo, Pildora, Tarjeta, c, tam } from './ui';
+import { inicioSemana, nutricion, sumarDias } from './reglas';
+import { Campo, Chip, Dialogo, Encabezado, Pildora, Tarjeta, c, tam } from './ui';
 import { compartirArchivo } from './web';
+
+export const miles = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 2 });
 
 // ---------- Mapa muscular ----------
 const colorSeries = (n: number) => (n <= 0 ? c.campo : n < 4 ? c.nivel1 : n < 10 ? c.nivel2 : c.nivel3);
@@ -53,7 +55,7 @@ function Cuerpo({ piezas, series, titulo }: { piezas: Pieza[]; series: Record<Mu
 export function MusculosEjercicio({ principales, secundarios }: { principales: Musculo[]; secundarios: Musculo[] }) {
   const series = Object.fromEntries((Object.keys(NOMBRE_MUSCULO) as Musculo[]).map((m) => [m, principales.includes(m) ? 12 : secundarios.includes(m) ? 2 : 0])) as Record<Musculo, number>;
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }} accessibilityLabel={`Músculos principales: ${principales.map((m) => NOMBRE_MUSCULO[m]).join(', ')}${secundarios.length ? `. Secundarios: ${secundarios.map((m) => NOMBRE_MUSCULO[m]).join(', ')}` : ''}`}>
+    <View style={{ flexDirection: 'row', gap: 8 }} role="img" accessibilityLabel={`Músculos principales: ${principales.map((m) => NOMBRE_MUSCULO[m]).join(', ')}${secundarios.length ? `. Secundarios: ${secundarios.map((m) => NOMBRE_MUSCULO[m]).join(', ')}` : ''}`}>
       <Cuerpo piezas={DELANTE} series={series} titulo="Delante" />
       <Cuerpo piezas={DETRAS} series={series} titulo="Detrás" />
     </View>
@@ -66,8 +68,8 @@ export function MapaMuscular({ d }: { d: Datos }) {
   const olvidados = (Object.keys(series) as Musculo[]).filter((m) => series[m] < 2).map((m) => NOMBRE_MUSCULO[m].toLowerCase());
   return (
     <Tarjeta>
-      <Text style={e.titulo}>🫀 Tus músculos esta semana</Text>
-      <View style={{ flexDirection: 'row' }}>
+      <Encabezado estilo={e.titulo}>🫀 Tus músculos esta semana</Encabezado>
+      <View style={{ flexDirection: 'row' }} aria-hidden>
         <Cuerpo piezas={DELANTE} series={series} titulo="Delante" />
         <Cuerpo piezas={DETRAS} series={series} titulo="Detrás" />
       </View>
@@ -96,23 +98,24 @@ export function MapaMuscular({ d }: { d: Datos }) {
 
 // ---------- Estadísticas avanzadas ----------
 const FUENTE = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-const SEM = 7 * 86400000;
 function Barras({ valores, etiquetas, destacar, alto = 110, sufijo = '' }: { valores: number[]; etiquetas: string[]; destacar?: number; alto?: number; sufijo?: string }) {
   const max = Math.max(1, ...valores);
   const W = 320, ancho = (W - 10) / valores.length;
   return (
-    <Svg width="100%" height={alto + 34} viewBox={`0 0 ${W} ${alto + 34}`} accessibilityLabel={valores.map((v, i) => `${etiquetas[i]}: ${formatoNum(Math.round(v))}${sufijo}`).join(', ')}>
+    <View role="img" accessibilityLabel={valores.map((v, i) => `${etiquetas[i]}: ${miles(Math.round(v))}${sufijo}`).join(', ')}>
+    <Svg width="100%" height={alto + 34} viewBox={`0 0 ${W} ${alto + 34}`} aria-hidden>
       {valores.map((v, i) => {
         const h = Math.max(v > 0 ? 4 : 0, (v / max) * alto);
         return <Rect key={i} x={5 + i * ancho + ancho * 0.18} y={14 + alto - h} width={ancho * 0.64} height={h} rx={5} fill={i === destacar ? c.oro : c.nivel2} />;
       })}
       {valores.map((v, i) => (
-        <SvgText key={`v${i}`} x={5 + i * ancho + ancho / 2} y={10 + alto - Math.max(0, (v / max) * alto)} fontFamily={FUENTE} fontSize={9} fill={c.suave} textAnchor="middle">{v > 0 ? (v >= 1000 ? `${Math.round(v / 1000)}k` : formatoNum(Math.round(v))) : ''}</SvgText>
+        <SvgText key={`v${i}`} x={5 + i * ancho + ancho / 2} y={10 + alto - Math.max(0, (v / max) * alto)} fontFamily={FUENTE} fontSize={11} fill={c.suave} textAnchor="middle">{v > 0 ? (v >= 1000 ? `${Math.round(v / 1000)}k` : formatoNum(Math.round(v))) : ''}</SvgText>
       ))}
       {etiquetas.map((t, i) => (
-        <SvgText key={`t${i}`} x={5 + i * ancho + ancho / 2} y={alto + 30} fontFamily={FUENTE} fontSize={10} fill={c.suave} textAnchor="middle">{t}</SvgText>
+        <SvgText key={`t${i}`} x={5 + i * ancho + ancho / 2} y={alto + 30} fontFamily={FUENTE} fontSize={11} fill={c.suave} textAnchor="middle">{t}</SvgText>
       ))}
     </Svg>
+    </View>
   );
 }
 
@@ -123,12 +126,14 @@ function Linea({ puntos, alto = 110 }: { puntos: { t: number; v: number }[]; alt
   const X = (i: number) => 16 + (i * (W - 32)) / Math.max(1, puntos.length - 1);
   const Y = (v: number) => 12 + (1 - (v - min) / rango) * (alto - 24);
   return (
-    <Svg width="100%" height={alto + 16} viewBox={`0 0 ${W} ${alto + 16}`} accessibilityLabel={`Peso: de ${formatoNum(puntos[0].v)} a ${formatoNum(puntos[puntos.length - 1].v)} kg`}>
+    <View role="img" accessibilityLabel={`Peso: de ${formatoNum(puntos[0].v)} a ${formatoNum(puntos[puntos.length - 1].v)} kg`}>
+    <Svg width="100%" height={alto + 16} viewBox={`0 0 ${W} ${alto + 16}`} aria-hidden>
       <Polyline points={puntos.map((p, i) => `${X(i)},${Y(p.v)}`).join(' ')} fill="none" stroke={c.oro} strokeWidth={3} strokeLinejoin="round" />
       {puntos.map((p, i) => <Circle key={i} cx={X(i)} cy={Y(p.v)} r={3.5} fill={c.oro} />)}
-      <SvgText x={X(0)} y={alto + 12} fontFamily={FUENTE} fontSize={10} fill={c.suave}>{formatoNum(puntos[0].v)} kg</SvgText>
-      <SvgText x={X(puntos.length - 1)} y={alto + 12} fontFamily={FUENTE} fontSize={10} fill={c.suave} textAnchor="end">{formatoNum(puntos[puntos.length - 1].v)} kg</SvgText>
+      <SvgText x={X(0)} y={alto + 12} fontFamily={FUENTE} fontSize={12} fill={c.suave}>{formatoNum(puntos[0].v)} kg</SvgText>
+      <SvgText x={X(puntos.length - 1)} y={alto + 12} fontFamily={FUENTE} fontSize={12} fill={c.suave} textAnchor="end">{formatoNum(puntos[puntos.length - 1].v)} kg</SvgText>
     </Svg>
+    </View>
   );
 }
 
@@ -144,9 +149,11 @@ function Cifra({ v, t }: { v: string; t: string }) {
 export function Estadisticas({ d }: { d: Datos }) {
   if (!d.sesiones.length) return null; // Progreso ya muestra su propio estado vacío
   const lunes = inicioSemana();
-  const volumen = (desde: number) =>
-    d.sesiones.filter((s) => s.fecha >= desde && s.fecha < desde + SEM).reduce((t, s) => t + s.ejercicios.reduce((a, x) => a + x.series.reduce((b, y) => b + y.peso * y.reps, 0), 0), 0);
-  const semanas = Array.from({ length: 8 }, (_, i) => lunes - (7 - i) * SEM);
+  const volumen = (desde: number) => {
+    const hasta = sumarDias(desde, 7);
+    return d.sesiones.filter((s) => s.fecha >= desde && s.fecha < hasta).reduce((t, s) => t + s.ejercicios.reduce((a, x) => a + x.series.reduce((b, y) => b + y.peso * y.reps, 0), 0), 0);
+  };
+  const semanas = Array.from({ length: 8 }, (_, i) => sumarDias(lunes, -7 * (7 - i)));
   const vol = semanas.map(volumen);
   const freq = Array(7).fill(0);
   d.sesiones.forEach((s) => (freq[(new Date(s.fecha).getDay() + 6) % 7] += 1));
@@ -170,29 +177,29 @@ export function Estadisticas({ d }: { d: Datos }) {
   return (
     <>
       <View style={e.cifras}>
-        <Cifra v={String(d.sesiones.length)} t="entrenos en total" />
+        <Cifra v={miles(d.sesiones.length)} t="entrenos en total" />
         <Cifra v={String(mes)} t="este mes" />
         <Cifra v={`${horas} h`} t="entrenando" />
-        <Cifra v={total >= 10000 ? `${formatoNum(Math.round(total / 1000))} t` : `${formatoNum(Math.round(total))} kg`} t="levantados" />
+        <Cifra v={total >= 10000 ? `${miles(Math.round(total / 1000))} t` : `${miles(Math.round(total))} kg`} t="levantados" />
       </View>
       <Tarjeta>
-        <Text style={e.titulo}>📦 Volumen por semana</Text>
+        <Encabezado estilo={e.titulo}>📦 Volumen por semana</Encabezado>
         <Text style={e.sub}>Kilos × repeticiones de cada semana. Que suba poco a poco es buena señal.</Text>
         <Barras valores={vol} etiquetas={semanas.map((t, i) => (i === 7 ? 'esta' : fmt(t).replace('.', '')))} destacar={7} />
       </Tarjeta>
       <Tarjeta>
-        <Text style={e.titulo}>📅 Qué días entrenas</Text>
+        <Encabezado estilo={e.titulo}>📅 Qué días entrenas</Encabezado>
         <Barras valores={freq} etiquetas={['L', 'M', 'X', 'J', 'V', 'S', 'D']} destacar={freq.indexOf(Math.max(...freq))} alto={80} sufijo=" entrenos" />
       </Tarjeta>
       {pesos.length >= 2 ? (
         <Tarjeta>
-          <Text style={e.titulo}>⚖️ Evolución de tu peso</Text>
+          <Encabezado estilo={e.titulo}>⚖️ Evolución de tu peso</Encabezado>
           <Linea puntos={pesos} />
         </Tarjeta>
       ) : null}
       {records.length ? (
         <Tarjeta>
-          <Text style={e.titulo}>⭐ Récords recientes</Text>
+          <Encabezado estilo={e.titulo}>⭐ Récords recientes</Encabezado>
           {records.slice(-5).reverse().map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text style={[e.sub, { color: c.texto, flex: 1, flexShrink: 1 }]}>{r.nombre}</Text>
@@ -220,7 +227,7 @@ export function NuevasMedallas({ lista, onListo }: { lista: Medalla[]; onListo: 
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
     >
-      <Pressable onPress={onListo} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityLabel={`Nueva medalla: ${m.titulo}. Toca para cerrar`}>
+      <Pressable accessibilityRole="button" onPress={onListo} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityLabel={`Nueva medalla: ${m.titulo}. Toca para cerrar`}>
         <Text style={{ fontSize: 30 }}>{m.icono}</Text>
         <View style={{ flex: 1 }}>
           <Text style={e.toastTitulo}>{lista.length === 1 ? '¡Nueva medalla!' : `¡${lista.length} medallas nuevas!`}</Text>
@@ -249,7 +256,7 @@ export function datosSemana(d: Datos) {
   const meta = d.perfil ? nutricion(d.perfil).proteina : 0;
   let diasProt = 0;
   for (let i = 0; i < 7; i++) {
-    const t = lunes + i * 86400000;
+    const t = sumarDias(lunes, i);
     if (meta && (d.comida[claveDia(t)] ?? []).reduce((n, x) => n + x.proteina, 0) >= meta) diasProt++;
   }
   return { entrenos: sesiones.length, objetivo: d.perfil?.dias ?? 3, kilos, records: [...mejoras], diasProt, lunes };
@@ -274,7 +281,7 @@ async function dibujarResumen(d: Datos): Promise<Blob> {
   x.fillStyle = c.suave;
   x.font = fuente(600, 38);
   const f = (t: number) => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short' });
-  x.fillText(`Mi semana · ${f(s.lunes)} – ${f(s.lunes + 6 * 86400000)}`, 80, 205);
+  x.fillText(`Mi semana · ${f(s.lunes)} – ${f(sumarDias(s.lunes, 6))}`, 80, 205);
 
   const tarjeta = (y: number, valor: string, texto: string, color: string) => {
     x.fillStyle = '#252832';
@@ -290,7 +297,7 @@ async function dibujarResumen(d: Datos): Promise<Blob> {
     x.fillText(texto, 130, y + 166);
   };
   tarjeta(270, `${s.entrenos}/${s.objetivo}`, s.entrenos >= s.objetivo ? 'entrenos · ¡semana cumplida! 🔥' : 'entrenos esta semana', c.oro);
-  tarjeta(490, `${formatoNum(Math.round(s.kilos))} kg`, 'levantados en total', c.verde);
+  tarjeta(490, `${miles(Math.round(s.kilos))} kg`, 'levantados en total', c.verde);
   tarjeta(710, String(s.records.length), s.records.length === 1 ? 'récord personal' : 'récords personales', '#6FB7FF');
   tarjeta(930, `${s.diasProt}/7`, 'días cumpliendo mi proteína', c.oro);
 
@@ -309,9 +316,9 @@ export function CompartirSemana({ d }: { d: Datos }) {
   const s = datosSemana(d);
   return (
     <Tarjeta>
-      <Text style={e.titulo}>📤 Comparte tu semana</Text>
+      <Encabezado estilo={e.titulo}>📤 Comparte tu semana</Encabezado>
       <Text style={e.sub}>
-        {s.entrenos}/{s.objetivo} entrenos · {formatoNum(Math.round(s.kilos))} kg levantados · {s.records.length} {s.records.length === 1 ? 'récord' : 'récords'} · {s.diasProt}/7 días de proteína
+        {s.entrenos}/{s.objetivo} entrenos · {miles(Math.round(s.kilos))} kg levantados · {s.records.length} {s.records.length === 1 ? 'récord' : 'récords'} · {s.diasProt}/7 días de proteína
       </Text>
       <Pildora
         chica
@@ -329,6 +336,11 @@ export function CompartirSemana({ d }: { d: Datos }) {
 }
 
 // ---------- Calculadora de discos ----------
+// [fondo, número] de cada disco: el número se lee a 4,5:1 en oscuro y en claro.
+const colorDisco = (kg: number) => {
+  const numero = c.oscuro ? '#111111' : '#FFFFFF';
+  return kg >= 20 ? [c.oro, c.sobreOro] : kg >= 10 ? [c.oscuro ? '#6FB7FF' : '#1F5FA8', numero] : kg >= 5 ? [c.verde, numero] : [c.suave, numero];
+};
 const ALTO_DISCO: Record<number, number> = { 25: 84, 20: 80, 15: 70, 10: 60, 5: 46, 2.5: 36, 1.25: 30 };
 export function Discos({ peso, onCerrar }: { peso: number; onCerrar: () => void }) {
   const [kg, setKg] = useState(peso > 0 ? String(peso).replace('.', ',') : '');
@@ -338,30 +350,26 @@ export function Discos({ peso, onCerrar }: { peso: number; onCerrar: () => void 
   return (
     <Dialogo titulo="🧮 Discos por lado" si="Listo" onSi={onCerrar}>
       <Campo accessibilityLabel="Peso total en kilos" keyboardType="decimal-pad" placeholder="Peso total (kg)" value={kg} onChangeText={setKg} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {[20, 15, 10].map((b) => (
-          <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: b === barra }} onPress={() => setBarra(b)} style={[e.chip, b === barra && { backgroundColor: c.oro }]}>
-            <Text style={[e.chipTexto, b === barra && { color: c.sobreOro }]}>Barra {b} kg</Text>
-          </Pressable>
+          <Chip key={b} texto={`Barra ${b} kg`} activo={b === barra} onPress={() => setBarra(b)} />
         ))}
       </View>
       {!valor ? null : !r ? (
         <Text style={e.aviso}>Ese peso es menos que la barra sola ({barra} kg).</Text>
       ) : (
         <>
-          <View style={e.barra}>
+          <View style={e.barra} aria-hidden>
             {r.lista.length ? (
               r.lista.map((p, i) => (
-                <View key={i} style={[e.disco, { height: ALTO_DISCO[p] ?? 30, backgroundColor: p >= 20 ? c.oro : p >= 10 ? '#6FB7FF' : p >= 5 ? c.verde : c.suave }]}>
-                  <Text style={e.discoTexto}>{formatoNum(p)}</Text>
+                <View key={i} style={[e.disco, { height: ALTO_DISCO[p] ?? 30, backgroundColor: colorDisco(p)[0] }]}>
+                  <Text style={[e.discoTexto, { color: colorDisco(p)[1] }]}>{formatoNum(p)}</Text>
                 </View>
               ))
-            ) : (
-              <Text style={e.sub}>Solo la barra.</Text>
-            )}
+            ) : null}
           </View>
           <Text style={e.sub}>
-            {r.lista.length ? `En cada lado: ${r.lista.map(formatoNum).join(' + ')} kg.` : ''}
+            {r.lista.length ? `En cada lado: ${r.lista.map(formatoNum).join(' + ')} kg.` : 'Sin discos: solo la barra.'}
             {r.sobra > 0 ? ` No se puede exacto: te quedas a ${formatoNum(valor - r.sobra * 2)} kg.` : ''}
           </Text>
         </>
@@ -371,7 +379,8 @@ export function Discos({ peso, onCerrar }: { peso: number; onCerrar: () => void 
 }
 
 const e = StyleSheet.create({
-  toast: { position: 'absolute', top: 12, left: 12, right: 12, zIndex: 50, maxWidth: 520, alignSelf: 'center', backgroundColor: c.tarjeta, borderRadius: 18, padding: 14, borderWidth: 1.5, borderColor: c.oro, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  // Por debajo de la hora y de la isla del iPhone.
+  toast: { position: 'absolute', top: Platform.OS === 'web' ? ('calc(12px + env(safe-area-inset-top, 0px))' as unknown as number) : 12, left: 12, right: 12, zIndex: 50, maxWidth: 520, alignSelf: 'center', backgroundColor: c.tarjeta, borderRadius: 18, padding: 14, borderWidth: 1.5, borderColor: c.oro, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   toastTitulo: { color: c.oro, fontSize: tam(16), fontWeight: '900' },
   titulo: { color: c.texto, fontSize: tam(19), fontWeight: '900' },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
@@ -385,9 +394,7 @@ const e = StyleSheet.create({
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   medalla: { width: '31%', flexGrow: 1, backgroundColor: c.campo, borderRadius: 14, padding: 10, alignItems: 'center', gap: 2 },
   medallaTitulo: { color: c.texto, fontSize: tam(14), fontWeight: '800', textAlign: 'center' },
-  chip: { paddingHorizontal: 12, minHeight: 38, borderRadius: 999, justifyContent: 'center', backgroundColor: c.campo },
-  chipTexto: { color: c.texto, fontSize: tam(14), fontWeight: '700' },
   barra: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 90, paddingVertical: 6, flexWrap: 'wrap' },
-  disco: { width: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  discoTexto: { color: '#111', fontSize: tam(11), fontWeight: '900' },
+  disco: { width: 34, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  discoTexto: { fontSize: Math.min(tam(12), 14), fontWeight: '900' },
 });

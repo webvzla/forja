@@ -16,6 +16,30 @@ const lista = (dir) =>
     f.isDirectory() ? lista(join(dir, f.name)) : [join(dir, f.name)],
   );
 
+// Política de seguridad de contenido (GitHub Pages no deja poner cabeceras: va en un <meta>). Solo se ejecuta el código de la propia
+// app, el lector de tickets y el captcha; y solo se puede hablar con la nube de FORJA. Las huellas de los scripts escritos dentro de
+// index.html se calculan aquí, así que cambiarlos no exige tocar nada más.
+const portada = join(dist, 'index.html');
+const html = readFileSync(portada, 'utf8').replace(/ *<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '');
+const js = lista(join(dist, '_expo')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
+const nube = [...new Set(js.match(/https:\/\/[a-z0-9]{20}\.supabase\.co|http:\/\/127\.0\.0\.1:\d+/g) ?? [])];
+const huellas = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+const csp = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'", ...huellas, "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net/npm/', 'https://challenges.cloudflare.com'],
+  'style-src': ["'self'", "'unsafe-inline'"], // react-native-web escribe sus estilos en la página
+  'img-src': ["'self'", 'data:', 'blob:'],
+  'connect-src': ["'self'", 'data:', 'blob:', 'https://cdn.jsdelivr.net/npm/', ...nube],
+  'worker-src': ["'self'", 'blob:'],
+  'frame-src': ['https://challenges.cloudflare.com'],
+  'object-src': ["'none'"],
+  'base-uri': ["'none'"],
+  'form-action': ["'self'"],
+};
+const meta = `<meta http-equiv="Content-Security-Policy" content="${Object.entries(csp).map(([k, v]) => `${k} ${v.join(' ')}`).join('; ')}">`;
+if (!html.includes('<meta charset="utf-8" />')) throw new Error('index.html ha cambiado: no encuentro dónde poner la política de seguridad.');
+writeFileSync(portada, html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    ${meta}`));
+
 const archivos = lista(dist)
   .map((f) => relative(dist, f).split(sep).join('/'))
   .filter((f) => f !== 'sw.js' && f !== 'version.json' && f !== '.nojekyll' && !f.endsWith('.map'))

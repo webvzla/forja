@@ -62,17 +62,18 @@ export const BotonRedondo = (p: { etiqueta: string; onPress: () => void; texto?:
 
 type PropsPildora = {
   texto: string;
+  etiqueta?: string; // lo que lee el lector de pantalla, si `texto` se repite en la lista («Ver», «Comer»…)
   onPress: () => void;
   tipo?: 'oro' | 'neutro' | 'peligro';
   deshabilitado?: boolean;
   chica?: boolean;
 };
 
-export function Pildora({ texto, onPress, tipo = 'oro', deshabilitado, chica }: PropsPildora) {
+export function Pildora({ texto, etiqueta = texto, onPress, tipo = 'oro', deshabilitado, chica }: PropsPildora) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={texto}
+      accessibilityLabel={etiqueta}
       disabled={deshabilitado}
       onPress={onPress}
       style={({ pressed }) => [
@@ -228,9 +229,10 @@ export function Dialogo(p: {
   tipoSi?: 'oro' | 'neutro'; // «neutro» cuando el único botón es Cancelar o Cerrar
   onSi: () => void;
   onNo?: () => void;
+  onAtras?: () => void; // «atrás» y Escape, si `onNo` hace algo más que cancelar (p. ej. borrar): nunca se decide eso sin tocar un botón
   children?: ReactNode;
 }) {
-  const cerrar = p.onNo ?? p.onSi;
+  const cerrar = p.onAtras ?? p.onNo ?? p.onSi;
   const teclado = useTeclado();
   useAtras(cerrar);
   return (
