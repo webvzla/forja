@@ -1,7 +1,7 @@
 name: Dispositivos
 # FORJA en motores REALES: Safari en el simulador de iPhone (tres generaciones de iOS), Safari de macOS y Chrome en el emulador de
 # Android. Se toca la pantalla y se escribe con el teclado del sistema, y se instala en la pantalla de inicio. A mano, o al subir la
-# rama de pruebas. No publica nada, no usa claves y no toca la nube real: la cuenta es contra una nube simulada dentro del ejecutor.
+# rama de pruebas («[solo android]», «[solo iphone]» o «[solo safari]» en el mensaje del commit limita los dispositivos). No publica nada, no usa claves y no toca la nube real: la cuenta es contra una nube simulada dentro del ejecutor.
 on:
   push:
     branches: [pruebas-dispositivos]
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dispositivos-${{ github.ref }}
+  group: dispositivos-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[solo android]') && 'android' || contains(github.event.head_commit.message, '[solo iphone]') && 'iphone' || contains(github.event.head_commit.message, '[solo safari]') && 'safari' || 'todo' }}
   cancel-in-progress: true
 env:
   WDA_VERSION: 17.5.1
@@ -47,6 +47,7 @@ jobs:
 
   iphone:
     name: iPhone · ${{ matrix.modelo }} · iOS ${{ matrix.ios }}
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]') }}
     needs: compilar
     strategy:
       fail-fast: false
@@ -113,6 +114,9 @@ jobs:
         env:
           CON_FOTO: '1'
         run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs iphone webs capturas $PARTES
+      - name: Capturas (reducidas, dentro del registro)
+        if: always()
+        run: node scripts/pruebas/dispositivos/capturas.mjs capturas
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -122,6 +126,7 @@ jobs:
 
   safari:
     name: Safari de macOS
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo safari]') }}
     needs: compilar
     runs-on: macos-latest
     timeout-minutes: 25
@@ -141,6 +146,9 @@ jobs:
       - run: sudo safaridriver --enable && sw_vers -productVersion
       - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
       - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs safari webs capturas $PARTES
+      - name: Capturas (reducidas, dentro del registro)
+        if: always()
+        run: node scripts/pruebas/dispositivos/capturas.mjs capturas
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -150,6 +158,7 @@ jobs:
 
   android:
     name: Android ${{ matrix.api }} · Chrome
+    if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]') }}
     needs: compilar
     strategy:
       fail-fast: false
@@ -178,11 +187,13 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          command -v convert > /dev/null || sudo apt-get install -y -q imagemagick > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMAGEN='system-images;android-${{ matrix.api }};${{ matrix.imagen }};x86_64'
-          (yes || true) | sdkmanager --licenses > /dev/null
+          (yes 2>/dev/null || true) | sdkmanager --licenses > /dev/null
           sdkmanager emulator platform-tools "$IMAGEN" > /dev/null
           echo no | avdmanager create avd -n movil -k "$IMAGEN" -d ${{ matrix.modelo }}
-          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\n' >> "$HOME/.android/avd/movil.avd/config.ini"
+          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/movil.avd/config.ini"
           nohup emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulador.log" 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulador.log"; exit 1; }
           adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -195,6 +206,9 @@ jobs:
           adb shell getprop ro.build.fingerprint
       - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
       - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs android webs capturas $PARTES
+      - name: Capturas (reducidas, dentro del registro)
+        if: always()
+        run: node scripts/pruebas/dispositivos/capturas.mjs capturas
       - if: always()
         uses: actions/upload-artifact@v4
         with:

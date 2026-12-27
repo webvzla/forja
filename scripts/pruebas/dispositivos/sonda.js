@@ -79,6 +79,12 @@
   HTMLAnchorElement.prototype.click = function () { if (this.download) apuntar('descarga', this.download); return descargar.call(this); };
   // Entrega un archivo al último selector abierto, como si la persona lo hubiera elegido.
   S.entregar = function (archivo) { let d = new DataTransfer(); d.items.add(archivo); S.archivo.files = d.files; S.archivo.dispatchEvent(new Event('change', { bubbles: true })); return S.archivo ? true : false; };
+  // Lo mismo con una imagen de verdad de la carpeta «muestras».
+  S.entregarMuestra = async function (nombre) {
+    let r = await fetch('/__sonda/muestras/' + nombre), datos = await r.arrayBuffer();
+    S.entregar(new File([datos], nombre, { type: r.headers.get('content-type') }));
+    return S.archivo.files[0] ? S.archivo.files[0].size : 0;
+  };
 
   // ---- Toques ----
   let anotarToque = function (e) {

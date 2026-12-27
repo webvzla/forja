@@ -342,8 +342,8 @@ async function academia(p, donde) {
   await p.clic('Despensa', 0);
   await p.js('__sonda.sinSelector = true');
   await p.clic('Hacer foto del ticket');
-  // Un ticket dibujado: el lector (Tesseract) se descarga de internet y se ejecuta en el dispositivo.
-  await p.js(`(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 700; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 700); x.fillStyle = '#000'; x.font = 'bold 46px Helvetica, Arial, sans-serif'; ['SUPERMERCADO', '1 PECHUGA DE POLLO 6,20', '1 ARROZ REDONDO 1KG 1,35', '12 HUEVOS FRESCOS 2,10', '1 LECHE ENTERA 1L 0,95', 'TOTAL 10,60'].forEach((l, i) => x.fillText(l, 60, 100 + i * 95)); const b = await new Promise((r) => c.toBlob(r, 'image/png')); __sonda.entregar(new File([b], 'ticket.png', { type: 'image/png' })); })()`);
+  // La foto de un ticket: el lector (Tesseract) se descarga de internet y se ejecuta en el dispositivo.
+  nota('ticket entregado, bytes:', await p.js(`__sonda.entregarMuestra('ticket.png')`));
   const fin = await hasta(async () => { const x = await p.texto(); return /No pude leer el ticket|No reconocí ningún/.test(x) ? 'mal' : !/Preparando el lector|Leyendo el ticket/.test(x) ? 'bien' : null; }, 150000, 1000);
   const quedo = await p.texto();
   await foto('ticket');
@@ -531,11 +531,12 @@ async function opinion(p, id) {
   if (!elegida) {
     await p.js('__sonda.sinSelector = true');
     await p.clic('📎 Añadir una captura');
-    await p.js(`(async () => { const c = document.createElement('canvas'); c.width = 2400; c.height = 3200; const x = c.getContext('2d'); for (let i = 0; i < 40; i++) { x.fillStyle = 'hsl(' + i * 9 + ' 80% 50%)'; x.fillRect(0, i * 80, 2400, 80); } const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95)); __sonda.entregar(new File([b], 'captura.jpg', { type: 'image/jpeg' })); })()`);
+    nota('foto entregada, bytes:', await p.js(`__sonda.entregarMuestra('foto-girada.jpg')`));
   }
   const preparada = await hasta(() => p.js(`!!__sonda.buscar('Vista previa de la captura', 0, true)`), 20000);
   prueba('la imagen se reduce y se ve antes de enviarla', preparada, (await p.texto()).match(/No se pudo preparar[^\n]*|Solo se admiten[^\n]*/)?.[0] ?? '');
   await p.js('__sonda.sinSelector = false');
+  if (preparada && !elegida) prueba('y sale derecha aunque la cámara la guardara girada', await p.js(`(() => { const e = __sonda.buscar('Vista previa de la captura', 0, true); const i = e.tagName === 'IMG' ? e : e.querySelector('img'); return !!i && i.naturalHeight > i.naturalWidth; })()`));
   await foto('opinion-con-captura');
   await p.tocar(`[...document.querySelectorAll('[role=button]')].filter((e) => /^Enviar/.test(e.textContent.trim())).at(-1)`, 'Enviar');
   prueba('la opinión se envía', await p.ve(/¡Gracias! Lo hemos recibido/, 20000), (await p.texto()).match(/No se pudo[^\n]*/)?.[0] ?? '');

@@ -4,9 +4,9 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { basename, extname, join, normalize } from 'node:path';
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.css': 'text/css', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.css': 'text/css', '.woff2': 'font/woff2' };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Copia una web recién exportada (antes de pasar scripts/pwa.mjs) y le pone la sonda.
@@ -44,6 +44,7 @@ export async function servir(puerto, inicial) {
     }
     const id = ruta.match(/^orden\/(\w+)\.js$/)?.[1];
     if (id && ordenes.has(id)) { if (pendiente === id) pendiente = null; res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); return res.end(`__sonda.hacer(${JSON.stringify(id)}, async function () { return (${ordenes.get(id).codigo}\n); });`); }
+    if (ruta.startsWith('muestras/')) { const m = join(import.meta.dirname, 'muestras', basename(ruta)); if (existsSync(m)) { res.writeHead(200, { 'Content-Type': MIME[extname(m)], 'Cache-Control': 'no-store' }); return res.end(readFileSync(m)); } }
     if (ruta === 'calibrar.html') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html,body{height:100%;margin:0;background:#0E0F13;color:#fff;overflow:hidden;font:16px system-ui}</style><script src="/sonda.js"></script><p style="padding:80px 20px">Calibrando…'); }
     res.writeHead(404); res.end();
   }
