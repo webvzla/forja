@@ -2,6 +2,15 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-27 · Precisión de los cálculos
+
+Se ha vuelto a calcular todo a partir de las fórmulas publicadas, sin usar el código de la app (`scripts/pruebas/precision.test.mjs`). Las reglas de la beta.2 salen bien salvo dos, que se corrigen:
+
+- **Una semana cerrada con entrenos de menos se completa** (`calcularXp` en `xp.ts`). La beta.2 abre antes de que llegue la nube, así que un dispositivo sin poner al día podía cerrar la semana pasada con lo poco que tenía, y al sincronizar la racha pasaba de 6 a 0. Si aparecen más días entrenados que al cerrarla, se vuelve a contar con el objetivo de días de entonces y se queda la cifra más alta. Solo en las 4 últimas semanas, y sin tener en cuenta la madrugada del lunes: al cambiar de país, un domingo por la noche puede pasar a ser lunes.
+- **Subir repeticiones con el mismo peso no es estar estancado** (`estancado` en `reglas.ts`). La app pide llegar al tope de repeticiones antes de subir peso, pero a la tercera sesión (8, 9 y 10 repeticiones con 60 kg) daba el ejercicio por estancado y la revisión semanal lo cambiaba por otro. Ya pasaba en la beta.1.
+
+Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (5 kg en pierna), las calorías que se añaden cada día de entreno y los valores del yogur y las legumbres del catálogo.
+
 ## 2026-12-25 · Revisión general (rama `desarrollo`)
 
 - **Se mejora lo que hay, no se rehace.** La base (pruebas, permisos de la base de datos, fusión entre dispositivos) era sólida. Se conservan el nombre, el verde, el tema oscuro, las cinco pestañas y todas las funciones.

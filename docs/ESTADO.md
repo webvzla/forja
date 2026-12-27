@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: **2026-12-26**. Quien trabaje aquí deja este archivo al día antes de terminar.
+Última actualización: **2026-12-27**. Quien trabaje aquí deja este archivo al día antes de terminar.
 
 ## En una frase
 
@@ -37,7 +37,7 @@ Pasadas el 2026-12-26 sobre este código, todas sin fallos:
 | Qué | Comando | Resultado |
 |---|---|---|
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
-| Unitarias | `npm run pruebas` | 278 |
+| Unitarias | `npm run pruebas` | 294 (el 2026-12-27) |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
 | Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 12 baterías, 405 comprobaciones |
 
@@ -56,7 +56,7 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 ## Espera al titular
 
 - [ ] Probar la beta.2 en un iPhone con Safari y con la app instalada en la pantalla de inicio. Aquí solo se ha probado en Chromium.
-- [ ] Dar por buenas las reglas de cálculo que cambian.
+- [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Decidir si «Cerrar sesión» debe cerrarla en todos los dispositivos (como ahora) o solo en ese.
 - [ ] Captcha: la web ya lo admite (variable `EXPO_PUBLIC_CAPTCHA_SITEKEY`), falta crear la clave. Los pasos y su orden están en el `README.md`.
 - [ ] Completar el nombre del titular en `NOTICE.md` y hacer revisar los textos legales.
@@ -83,3 +83,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 
 - **2026-12-25** · Se retoma el proyecto desde el repositorio (las conversaciones anteriores no estaban disponibles). Auditoría de seguridad, datos y experiencia de uso; arreglos y rediseño en `desarrollo`; pruebas nuevas; se crean `CLAUDE.md`, este archivo y `DECISIONES.md`. `main` no se ha tocado.
 - **2026-12-26** · Revisión final de entreno, rutinas y progreso; el borrador de una rutina se olvida al cerrar sesión; validación completa.
+- **2026-12-27** · Precisión de los cálculos: prueba nueva con las fórmulas y fuentes publicadas (`precision.test.mjs`) y dos correcciones, en la racha con varios dispositivos y en los ejercicios estancados.

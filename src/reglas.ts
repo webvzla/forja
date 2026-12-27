@@ -308,11 +308,20 @@ export function referenciaSerie(a: Activo, x: EjercicioActivo, serie: number, se
   return ref ? { peso: formatoNum(ref.peso), reps: String(ref.reps) } : { peso: '0', reps: String(x.objetivo) };
 }
 
+// Repeticiones por serie (de media) que hiciste ese día con tu mejor peso.
+function repsConMaximo(sesiones: Sesion[], nombre: string, fecha: number) {
+  const series = sesiones.filter((s) => s.fecha === fecha).flatMap((s) => s.ejercicios.filter((x) => mismoEjercicio(x.nombre, nombre)).flatMap((x) => x.series));
+  const pesadas = series.filter((x) => x.peso === pesoMaximo(series));
+  return pesadas.reduce((n, x) => n + x.reps, 0) / Math.max(1, pesadas.length);
+}
+
 function estancado(sesiones: Sesion[], e: Ejercicio) {
   const h = historial(sesiones, e.nombre).slice(-3);
   if (h.length < 3 || h[0].max <= 0) return false;
   const s = pesoSugerido(sesiones, e.nombre, e.reps, e.repsMax);
-  return h[2].max <= h[0].max && !s?.sube && !s?.reps;
+  if (h[2].max > h[0].max || s?.sube || s?.reps) return false;
+  // Más repeticiones con el mismo peso también es mejorar: así se avanza hasta que toca subirlo (doble progresión).
+  return h[2].max < h[0].max || repsConMaximo(sesiones, e.nombre, h[2].fecha) <= repsConMaximo(sesiones, e.nombre, h[0].fecha);
 }
 
 export const minimoKcal = (p: Pick<Perfil, 'sexo'>) => (p.sexo === 'h' ? 1500 : 1200); // nunca se propone comer menos

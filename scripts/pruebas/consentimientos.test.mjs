@@ -126,13 +126,13 @@ test('sin consentimiento el motor de sugerencias ve cero respuestas y cae en su 
 });
 
 test('REGLAS INTACTAS: las fórmulas, niveles, XP, adaptación, misiones y Arena son byte a byte las aceptadas (huella)', () => {
-  // Cambiar una huella es dar por buenas unas reglas nuevas. Última vez: 2026-12-25, correcciones explicadas en docs/DECISIONES.md
-  // («Reglas de cálculo que cambian»), pendientes de que el titular las valide antes de publicar.
+  // Cambiar una huella es dar por buenas unas reglas nuevas. Última vez: 2026-12-27 (reglas.ts y xp.ts), correcciones explicadas en
+  // docs/DECISIONES.md («Precisión de los cálculos» y «Reglas de cálculo que cambian»), pendientes de que el titular las valide antes de publicar.
   const huellas = {
     'adaptacion.ts': '301d71795efa034174c630a3b83182f64fdd91c8d0d1271440b3458271d24bd3',
-    'reglas.ts': '45831ae477c8ccbca733a04a2bdeb0e95ca5af7588478e5a9853bab81b9a14c1',
+    'reglas.ts': '26fea700969200a6dc883610db4056ebc99b61bab8edb979c7217a9d416b3826',
     'niveles.ts': 'f097b6dfdb0ae26758b8d5fabbdcf588015195cd2453d04865bebe94603ca8a0',
-    'xp.ts': 'e012486f9e82fc9312c4eb2d9cad69ac1130e257c7ede8f4fbcf605517d3167d',
+    'xp.ts': '1ea7933a617e8786282263a1200adaa5419c7a1519648ac2d2829875e8d2aee9',
     'misiones.ts': '377cbef436beaec9eabd0d3d8eeb08261da4ece6381ad4760e85d714b04e6841',
     'atributos.ts': 'b1b07dc5ab126222eb9f2bed57504e643c8037cf465b58297441ab7b0d005f5b',
     'competicion.ts': '7ba0d6eaa4042e8ba0e608abc7f355eb7327e5e57e6dbff9f819e491afab5070',
