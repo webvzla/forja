@@ -31,6 +31,7 @@
     "pruebas": "node --import ./scripts/pruebas/registrar.mjs --test scripts/pruebas/*.test.mjs",
     "pruebas:sql": "node --test supabase/pruebas/*.test.mjs",
     "pruebas:web": "node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/e2e-todo.mjs",
+    "pruebas:actualizacion": "node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/actualizacion-publicada.mjs",
     "pruebas:publicar": "node scripts/entorno-pruebas/publicar.mjs",
     "huellas": "node scripts/huellas.mjs",
     "evidencias": "node scripts/evidencias.mjs",
