@@ -93,7 +93,7 @@ jobs:
           sips -s format heic assets/icon.png --out "$RUNNER_TEMP/foto.heic" >/dev/null && xcrun simctl addmedia "$SIMULADOR" "$RUNNER_TEMP/foto.heic"
           sw_vers -productVersion; xcodebuild -version | head -1
       - id: wda
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: wda-app
           key: wda-${{ env.WDA_VERSION }}-${{ matrix.runner }}-${{ matrix.ios }}
@@ -103,6 +103,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/wda" && cd "$RUNNER_TEMP/wda" && npm pack "appium-webdriveragent@$WDA_VERSION" --silent && tar xzf *.tgz && cd package
           xcodebuild build-for-testing -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO GCC_TREAT_WARNINGS_AS_ERRORS=0 ARCHS=arm64 > ../wda.log 2>&1 || { tail -60 ../wda.log; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/wda-app" && cp -R dd/Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app "$GITHUB_WORKSPACE/wda-app/"
+      - if: steps.wda.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: wda-app
+          key: wda-${{ env.WDA_VERSION }}-${{ matrix.runner }}-${{ matrix.ios }}
       - name: Arrancar WebDriverAgent y la nube simulada
         run: |
           xcrun simctl install "$SIMULADOR" wda-app/WebDriverAgentRunner-Runner.app
@@ -194,6 +199,7 @@ jobs:
           sdkmanager emulator platform-tools "$IMAGEN" > /dev/null
           echo no | avdmanager create avd -n movil -k "$IMAGEN" -d ${{ matrix.modelo }}
           printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/movil.avd/config.ini"
+          mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"; adb start-server # si la clave no existe antes, el emulador no la autoriza
           nohup emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulador.log" 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulador.log"; exit 1; }
           adb shell settings put secure show_ime_with_hard_keyboard 1

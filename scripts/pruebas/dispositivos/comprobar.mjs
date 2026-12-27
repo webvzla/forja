@@ -49,7 +49,8 @@ function pagina(s) {
     // Mide dónde cae un toque dentro de la página: el navegador tiene barras encima.
     calibrar: async () => {
       if (!tactil) return;
-      await s.nueva(() => m.abrir(`${p.url}__sonda/calibrar.html`));
+      // El primer arranque del navegador en un dispositivo recién creado puede tardar minutos.
+      for (let i = 0; ; i++) try { await s.nueva(() => m.abrir(`${p.url}__sonda/calibrar.html`), 60000); break; } catch (e) { await foto('el-navegador-no-abre'); if (i === 3) throw e; }
       await espera(1500);
       await p.medirOrigen();
     },
@@ -69,12 +70,13 @@ function pagina(s) {
       if (donde.tapado) nota(`«${nombre}» está tapado por «${donde.tapado}»`);
       if (recarga) return s.nueva(() => m.tocar(donde.x, donde.y));
       let sitio = donde;
-      for (let i = 0; i < 3; i++) {
-        await m.tocar(sitio.x, sitio.y);
+      const ajuste = { x: 0, y: 0 }; // con el teclado abierto, iOS desplaza lo que se ve sin decirlo del todo: se corrige con dónde cayó el dedo
+      for (let i = 0; i < 4; i++) {
+        await m.tocar(sitio.x + ajuste.x, sitio.y + ajuste.y);
         const q = await hasta(() => s.js('__sonda.toque'), 2500, 100);
         if (q?.bien) break;
-        if (q && tactil) { const o = m.origen(), e = m.escala; m.origen({ x: o.x + (sitio.x - q.x) * e, y: o.y + (sitio.y - q.y) * e }, e); }
-        nota(`toque ${i + 1} en «${nombre}»: ${q ? `cayó en «${q.que}» (${Math.round(q.x)},${Math.round(q.y)} en vez de ${Math.round(sitio.x)},${Math.round(sitio.y)})` : 'no llegó'}`);
+        if (q && tactil) { ajuste.x += sitio.cx - q.x; ajuste.y += sitio.cy - q.y; }
+        nota(`toque ${i + 1} en «${nombre}»: ${q ? `cayó en «${q.que}» (${Math.round(q.x)},${Math.round(q.y)} en vez de ${Math.round(sitio.cx)},${Math.round(sitio.cy)}; desplazado ${Math.round(sitio.cy - sitio.y)})` : 'no llegó'}`);
         sitio = (await s.js(`__sonda.apuntarA(${codigo})`)) ?? sitio;
       }
       await espera(450);
@@ -111,7 +113,7 @@ function pagina(s) {
     // Las comprobaciones de tamaño de lo que haya ahora en pantalla.
     medir: async (nombre, { conFoto = true } = {}) => {
       const x = await s.js('__sonda.medir()');
-      prueba(`${nombre}: nada se sale por los lados ni se desplaza en horizontal`, x.anchoDocumento <= x.ancho + 1 && !x.seMueveDeLado && !x.fuera.length, { ancho: x.ancho, documento: x.anchoDocumento, fuera: x.fuera.slice(0, 6) });
+      prueba(`${nombre}: nada se sale por los lados ni se desplaza en horizontal`, x.anchoDocumento <= x.ancho + 1 && !x.seMueveDeLado && !x.fuera.length, { ancho: x.ancho, documento: x.anchoDocumento, deLado: x.seMueveDeLado, fuera: x.fuera.slice(0, 6) });
       prueba(`${nombre}: campos de 16 px o más`, !x.campos.length, x.campos);
       prueba(`${nombre}: botones de 44 px o más (${x.cuantos})`, !x.pequenos.length, x.pequenos.slice(0, 12));
       prueba(`${nombre}: nada que tocar bajo la hora, la muesca o la barra de inicio`, !x.bajoBarra.length, { zonas: x.zonas, cuales: x.bajoBarra.slice(0, 8) });
@@ -164,6 +166,14 @@ async function uso(p, donde) {
   await p.clic('Crear mi plan', -1);
   prueba('se crea el plan y aparece Coach', await p.ve(/Tu coach/) && (await p.datos()).rutinas.length > 0);
   for (const x of PESTANAS) { await pestana(p, x); await p.medir(x); }
+  if (tactil) {
+    // Con el dedo: ni la página ni lo que se ve deben irse hacia un lado.
+    const z = await m.tamano();
+    await m.arrastrar(z.width * 0.7, z.height * 0.5, z.width * 0.3, z.height * 0.5, 0.2);
+    await espera(700);
+    const q = await p.js('[scrollX, visualViewport.offsetLeft, visualViewport.scale]');
+    prueba('al deslizar de lado con el dedo la pantalla no se mueve', Math.round(q[0]) === 0 && Math.round(q[1]) === 0 && Math.abs(q[2] - 1) < 0.01, q);
+  }
 
   console.log(`\n${donde}: un entreno`);
   await pestana(p, 'Coach');
@@ -356,8 +366,10 @@ async function academia(p, donde) {
 async function conexion(p, donde, { siguiente, marca }) {
   const { s } = p;
   console.log(`\n${donde}: sin conexión`);
-  const listo = await hasta(() => p.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 30000);
-  prueba('el service worker se instala y se activa', listo);
+  const t0 = Date.now();
+  const listo = await hasta(() => p.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 120000);
+  prueba('el service worker se instala y se activa', listo, await p.js(`navigator.serviceWorker.getRegistration().then((r) => r ? [r.installing?.state, r.waiting?.state, r.active?.state] : 'sin registrar')`));
+  nota('segundos esperando al service worker:', Math.round((Date.now() - t0) / 1000));
   const cache = await p.js(`(async () => { const k = (await caches.keys()).filter((x) => x.startsWith('forja-')); const n = k.length ? (await (await caches.open(k[0])).keys()).length : 0; const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); return { k, n, esperados: JSON.parse(sw.match(/ARCHIVOS = (\\[.*\\]);/)[1]).length, hoy: sw.match(/CACHE = "([^"]+)"/)[1] }; })()`);
   prueba('y guarda todos los archivos de la app', cache.k.length === 1 && cache.k[0] === cache.hoy && cache.n === cache.esperados, cache);
   const antes = await p.datos();

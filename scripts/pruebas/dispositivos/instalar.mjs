@@ -7,6 +7,7 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p
   console.log('\nInstalar en el iPhone');
   await p.abrir();
   await p.ve(/Crea tu plan/, 60000);
+  if (await p.hay('Entendido')) await p.clic('Entendido');
   await espera(1500);
   await foto('safari-barra');
   const boton = (nombres) => `type == 'XCUIElementTypeButton' AND visible == 1 AND label IN {${nombres.map((x) => `'${x}'`).join(', ')}}`;
@@ -24,10 +25,10 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p
   let ok = await pulsar('anadir-a-inicio', anadir, 3000);
   for (let i = 0; i < 4 && !ok; i++) {
     // Sigue escondida: «Ver más» o deslizar la hoja hacia arriba, como haría la persona.
-    if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More', 'Más'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
+    if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
     ok = await pulsar('anadir-a-inicio', anadir, 2500);
   }
-  if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await m.etiquetas())) return false;
+  if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await m.etiquetas())) { nota((await m.arbol()).slice(0, 9000)); return false; }
   nota('en la hoja de añadir:', (await m.etiquetas('Button|StaticText|TextField|Switch')).slice(0, 30));
   await pulsar('anadir', boton(['Añadir', 'Agregar', 'Add']), 5000);
   nota('pasos de verdad:', pasos.join(' → '));

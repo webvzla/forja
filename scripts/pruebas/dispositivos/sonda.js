@@ -110,7 +110,7 @@
     S.objetivo = e; S.toque = null;
     let x = r.x + r.width / 2, y = r.y + r.height / 2;
     let encima = document.elementFromPoint(x, y);
-    return { x: x - v.offsetLeft, y: y - v.offsetTop, tapado: encima && !(e === encima || e.contains(encima) || encima.contains(e)) ? (encima.getAttribute('aria-label') || encima.textContent || encima.tagName).slice(0, 60) : null };
+    return { x: x - v.offsetLeft, y: y - v.offsetTop, cx: x, cy: y, tapado: encima && !(e === encima || e.contains(encima) || encima.contains(e)) ? (encima.getAttribute('aria-label') || encima.textContent || encima.tagName).slice(0, 60) : null };
   };
   S.zonas = function () {
     let d = document.createElement('div');
@@ -122,11 +122,13 @@
   };
   let nombreDe = function (e) { return (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 40); };
   let PULSABLES = 'button,a[href],input,textarea,select,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=link]';
-  S.medir = function () {
+  S.medir = async function () {
     let ancho = innerWidth, alto = innerHeight, z = S.zonas(), v = visualViewport;
     let m = { ancho: ancho, alto: alto, zonas: z, pantalla: [screen.width, screen.height], dpr: devicePixelRatio, escala: v.scale, anchoDocumento: document.documentElement.scrollWidth, desplazado: [scrollX, scrollY], fuera: [], campos: [], pequenos: [], bajoBarra: [], cuantos: 0 };
-    scrollTo(60, 0);
-    m.seMueveDeLado = scrollX > 0;
+    // En iPhone `scrollX` devuelve lo pedido hasta que el sistema lo corrige: se mira un instante después.
+    scrollTo(60, scrollY);
+    await pausa(250);
+    m.seMueveDeLado = Math.round(scrollX);
     scrollTo(0, 0);
     // Con una pantalla o diálogo encima, solo cuenta lo de encima.
     let modales = document.querySelectorAll('[aria-modal=true]');
