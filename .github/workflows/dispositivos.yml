@@ -1,0 +1,34 @@
+name: Dispositivos
+# Prueba la web compilada en motores REALES: Safari del simulador de iPhone, Safari de macOS y Chrome del emulador de Android.
+# A mano o al subir la rama de pruebas. No publica nada, no usa claves y no toca la nube real.
+on:
+  push:
+    branches: [pruebas-dispositivos]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dispositivos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reconocer-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; uname -m; ls /Applications | grep -i xcode; xcodebuild -version
+          defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+          safaridriver --version || true
+          xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "^--|iPhone"
+          which appium node ffmpeg || true; node -v; sysctl -n hw.ncpu hw.memsize
+  reconocer-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          ls -l /dev/kvm; nproc; free -g | head -2; echo $ANDROID_HOME; ls $ANDROID_HOME $ANDROID_HOME/emulator 2>/dev/null | head -40
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-(3[3-9]|4)" | grep x86_64 | head -60
