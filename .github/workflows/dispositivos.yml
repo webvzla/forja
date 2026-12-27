@@ -1,34 +1,203 @@
 name: Dispositivos
-# Prueba la web compilada en motores REALES: Safari del simulador de iPhone, Safari de macOS y Chrome del emulador de Android.
-# A mano o al subir la rama de pruebas. No publica nada, no usa claves y no toca la nube real.
+# FORJA en motores REALES: Safari en el simulador de iPhone (tres generaciones de iOS), Safari de macOS y Chrome en el emulador de
+# Android. Se toca la pantalla y se escribe con el teclado del sistema, y se instala en la pantalla de inicio. A mano, o al subir la
+# rama de pruebas. No publica nada, no usa claves y no toca la nube real: la cuenta es contra una nube simulada dentro del ejecutor.
 on:
   push:
     branches: [pruebas-dispositivos]
   workflow_dispatch:
+    inputs:
+      partes:
+        description: 'uso,conexion,beta1,cuenta,instalada (vacío: todas)'
+        default: ''
 permissions:
   contents: read
 concurrency:
   group: dispositivos-${{ github.ref }}
   cancel-in-progress: true
+env:
+  WDA_VERSION: 17.5.1
+  PARTES: ${{ inputs.partes }}
 jobs:
-  reconocer-mac:
+  compilar:
+    name: Compilar las webs de prueba
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: beta1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: beta1
+      # Fuera de la carpeta del proyecto: si no, Metro mezclaría las dos versiones.
+      - run: mv beta1 "$RUNNER_TEMP/beta1" && node scripts/pruebas/dispositivos/preparar.mjs webs "$RUNNER_TEMP/beta1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webs
+          path: webs
+          include-hidden-files: true
+          retention-days: 3
+
+  iphone:
+    name: iPhone · ${{ matrix.modelo }} · iOS ${{ matrix.ios }}
+    needs: compilar
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+        include:
+          - { runner: xcode-27, ios: '27', modelo: iPhone 18 Pro }
+          - { runner: macos-26, ios: '26', modelo: iPhone 17 }
+          - { runner: macos-15, ios: '18', modelo: iPhone SE (3rd generation) }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
     steps:
-      - run: |
-          sw_vers; uname -m; ls /Applications | grep -i xcode; xcodebuild -version
-          defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
-          safaridriver --version || true
-          xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "^--|iPhone"
-          which appium node ffmpeg || true; node -v; sysctl -n hw.ncpu hw.memsize
-  reconocer-android:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: supabase/pruebas
+      - uses: actions/download-artifact@v4
+        with:
+          name: webs
+          path: webs
+      - name: Elegir y arrancar el simulador (en español, con teclado en pantalla)
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl list devices available -j | IOS='${{ matrix.ios }}' MODELO='${{ matrix.modelo }}' node -e '
+            const l = JSON.parse(require("fs").readFileSync(0)).devices;
+            const v = (k) => k.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number);
+            const k = Object.keys(l).filter((k) => v(k)?.[0] === Number(process.env.IOS) && l[k].some((d) => d.name === process.env.MODELO)).sort((a, b) => v(b)[1] - v(a)[1])[0];
+            const d = l[k].find((d) => d.name === process.env.MODELO);
+            console.log(`SIMULADOR=${d.udid}\nSIMULADOR_NOMBRE=${d.name} · iOS ${v(k).join(".")}`);' | tee -a "$GITHUB_ENV"
+      - name: Ajustes del simulador
+        run: |
+          xcrun simctl boot "$SIMULADOR"; xcrun simctl bootstatus "$SIMULADOR"
+          e() { xcrun simctl spawn "$SIMULADOR" defaults write "$@"; }
+          e "Apple Global Domain" AppleLanguages -array es-ES; e "Apple Global Domain" AppleLocale es_ES
+          e com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          e com.apple.Preferences KeyboardAutocorrection -bool false
+          e com.apple.Preferences KeyboardPrediction -bool false
+          e com.apple.Preferences KeyboardAutocapitalization -bool false
+          xcrun simctl shutdown "$SIMULADOR"; xcrun simctl boot "$SIMULADOR"; xcrun simctl bootstatus "$SIMULADOR"
+          sips -s format heic assets/icon.png --out "$RUNNER_TEMP/foto.heic" >/dev/null && xcrun simctl addmedia "$SIMULADOR" "$RUNNER_TEMP/foto.heic"
+          sw_vers -productVersion; xcodebuild -version | head -1
+      - id: wda
+        uses: actions/cache@v4
+        with:
+          path: wda-app
+          key: wda-${{ env.WDA_VERSION }}-${{ matrix.runner }}-${{ matrix.ios }}
+      - name: Compilar WebDriverAgent (los dedos)
+        if: steps.wda.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wda" && cd "$RUNNER_TEMP/wda" && npm pack "appium-webdriveragent@$WDA_VERSION" --silent && tar xzf *.tgz && cd package
+          xcodebuild build-for-testing -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO GCC_TREAT_WARNINGS_AS_ERRORS=0 ARCHS=arm64 > ../wda.log 2>&1 || { tail -60 ../wda.log; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/wda-app" && cp -R dd/Build/Products/Debug-iphonesimulator/WebDriverAgentRunner-Runner.app "$GITHUB_WORKSPACE/wda-app/"
+      - name: Arrancar WebDriverAgent y la nube simulada
+        run: |
+          xcrun simctl install "$SIMULADOR" wda-app/WebDriverAgentRunner-Runner.app
+          SIMCTL_CHILD_USE_PORT=8100 xcrun simctl launch --stdout="$RUNNER_TEMP/wda-sale.log" --stderr="$RUNNER_TEMP/wda-error.log" "$SIMULADOR" com.facebook.WebDriverAgentRunner.xctrunner
+          for i in $(seq 90); do curl -sf http://127.0.0.1:8100/status && break; sleep 2; done || { tail -40 "$RUNNER_TEMP"/wda-*.log; exit 1; }
+          curl -sf http://127.0.0.1:8100/status > /dev/null || { tail -40 "$RUNNER_TEMP"/wda-*.log; exit 1; }
+          nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 &
+      - name: Comprobar
+        env:
+          CON_FOTO: '1'
+        run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs iphone webs capturas $PARTES
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-ios${{ matrix.ios }}
+          path: capturas
+          retention-days: 14
+
+  safari:
+    name: Safari de macOS
+    needs: compilar
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: supabase/pruebas
+      - uses: actions/download-artifact@v4
+        with:
+          name: webs
+          path: webs
+      - run: sudo safaridriver --enable && sw_vers -productVersion
+      - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
+      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs safari webs capturas $PARTES
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-macos
+          path: capturas
+          retention-days: 14
+
+  android:
+    name: Android ${{ matrix.api }} · Chrome
+    needs: compilar
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: '36.1', imagen: google_apis_playstore, modelo: pixel_7 }
+          - { api: '33', imagen: google_apis_playstore, modelo: pixel_5 }
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     steps:
-      - run: |
-          ls -l /dev/kvm; nproc; free -g | head -2; echo $ANDROID_HOME; ls $ANDROID_HOME $ANDROID_HOME/emulator 2>/dev/null | head -40
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-(3[3-9]|4)" | grep x86_64 | head -60
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: supabase/pruebas
+      - uses: actions/download-artifact@v4
+        with:
+          name: webs
+          path: webs
+      - name: Arrancar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          IMAGEN='system-images;android-${{ matrix.api }};${{ matrix.imagen }};x86_64'
+          (yes || true) | sdkmanager --licenses > /dev/null
+          sdkmanager emulator platform-tools "$IMAGEN" > /dev/null
+          echo no | avdmanager create avd -n movil -k "$IMAGEN" -d ${{ matrix.modelo }}
+          printf 'hw.keyboard=no\nhw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\n' >> "$HOME/.android/avd/movil.avd/config.ini"
+          nohup emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulador.log" 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulador.log"; exit 1; }
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+          adb shell cmd locale set-device-locale es-ES || true
+          adb shell settings put system system_locales es-ES
+          adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
+          adb shell getprop ro.build.fingerprint
+      - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
+      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs android webs capturas $PARTES
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-android${{ matrix.api }}
+          path: capturas
+          retention-days: 14

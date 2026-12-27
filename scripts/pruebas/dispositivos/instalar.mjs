@@ -1,0 +1,125 @@
+// © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
+// SOLO PRUEBAS. Instalar FORJA en la pantalla de inicio como lo hace una persona, con los menús del propio sistema, y abrirla desde
+// su icono. De paso se apunta cómo se llama cada paso: es lo que tiene que decir la guía de src/Instalar.tsx.
+const NOMBRE = 'FORJA BETA';
+
+export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p) {
+  console.log('\nInstalar en el iPhone');
+  await p.abrir();
+  await p.ve(/Crea tu plan/, 60000);
+  await espera(1500);
+  await foto('safari-barra');
+  const boton = (nombres) => `type == 'XCUIElementTypeButton' AND visible == 1 AND label IN {${nombres.map((x) => `'${x}'`).join(', ')}}`;
+  const pasos = [];
+  const pulsar = async (nombre, predicado, max) => { const e = await m.nativo(predicado, max); if (!e) return false; const r = await m.rect(e); pasos.push(`${await m.nombreDe(e)} (${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)})`); await m.pulsar(e); await espera(1200); await foto(`instalar-${nombre}`); return true; };
+  const compartir = boton(['Compartir', 'Share']);
+  if (!(await pulsar('compartir', compartir, 3000))) {
+    nota('en la barra de Safari no hay «Compartir» a la vista; hay:', (await m.etiquetas('Button')).slice(0, 40));
+    await pulsar('mas', boton(['Más', 'More', 'Más opciones', 'Menú de página', 'Page Menu', 'Menú de la página']), 4000);
+    nota('tras «Más»:', (await m.etiquetas()).slice(0, 40));
+    await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000);
+  }
+  nota('en el menú de compartir:', (await m.etiquetas()).slice(0, 60));
+  const anadir = `label IN {'Añadir a pantalla de inicio', 'Agregar a inicio', 'Añadir a la pantalla de inicio', 'Add to Home Screen'} AND visible == 1`;
+  let ok = await pulsar('anadir-a-inicio', anadir, 3000);
+  for (let i = 0; i < 4 && !ok; i++) {
+    // Sigue escondida: «Ver más» o deslizar la hoja hacia arriba, como haría la persona.
+    if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More', 'Más'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
+    ok = await pulsar('anadir-a-inicio', anadir, 2500);
+  }
+  if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await m.etiquetas())) return false;
+  nota('en la hoja de añadir:', (await m.etiquetas('Button|StaticText|TextField|Switch')).slice(0, 30));
+  await pulsar('anadir', boton(['Añadir', 'Agregar', 'Add']), 5000);
+  nota('pasos de verdad:', pasos.join(' → '));
+  await espera(1500);
+  await foto('pantalla-de-inicio');
+
+  const icono = async () => m.nativo(`type == 'XCUIElementTypeIcon' AND label == '${NOMBRE}'`, 6000);
+  m.volver = async () => {
+    for (let i = 0; i < 4; i++) {
+      const e = await icono();
+      if (e) { const r = await m.rect(e), z = await m.tamano(); if (r.x >= 0 && r.x + r.width <= z.width) { await m.pulsar(e); await espera(1500); return; } }
+      const z = await m.tamano();
+      await m.arrastrar(z.width * 0.85, z.height * 0.5, z.width * 0.15, z.height * 0.5, 0.15);
+      await espera(1000);
+    }
+    throw new Error(`no encuentro el icono de ${NOMBRE} en la pantalla de inicio`);
+  };
+  m.cerrarApp = async () => {
+    // Cerrarla como una persona: abrir el selector de apps y deslizarla hacia arriba. Terminar su proceso no siempre vale.
+    const { bundleId } = await m.enPrimerPlano();
+    await m.terminar(bundleId).catch(() => {});
+    await m.inicio();
+  };
+  m.reabrir = () => m.volver();
+  await m.inicio();
+  p.s.escucharA((x) => x.instalada);
+  await p.s.nueva(() => m.volver());
+  prueba('el icono abre FORJA', await hasta(() => p.js('1').catch(() => null), 15000));
+  nota('app en primer plano:', (await m.enPrimerPlano()).bundleId);
+  await espera(1500);
+  await p.medirOrigen(0.3);
+  const x = await p.js(`({ modo: matchMedia('(display-mode: standalone)').matches, ios: navigator.standalone, ventana: [innerWidth, innerHeight], pantalla: [screen.width, screen.height], zonas: __sonda.zonas(), alto: document.getElementById('root').getBoundingClientRect().height, vacia: !localStorage.getItem('mi-gym:v1') || !JSON.parse(localStorage.getItem('mi-gym:v1')).perfil })`);
+  nota(x);
+  await foto('instalada');
+  prueba('se abre a pantalla completa, sin las barras de Safari', x.modo && x.ios === true && x.ventana[0] === x.pantalla[0] && x.ventana[1] >= x.pantalla[1] - 1, x);
+  prueba('la app ocupa todo el alto (sin franja vacía abajo)', Math.abs(x.alto - x.ventana[1]) < 2, x);
+  return true;
+}
+
+export async function instalarAndroid({ m, prueba, nota, foto, sinComprobar, espera, hasta }, p, nueva) {
+  console.log('\nInstalar en Android');
+  await nueva.abrir();
+  await nueva.ve(/Crea tu plan/, 60000);
+  await hasta(() => nueva.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 30000);
+  const { errors, url } = await m.cdp('Page.getAppManifest', {}, (t) => t.url.startsWith(nueva.url));
+  prueba('Chrome entiende el manifest sin avisos', !errors.length && /manifest/.test(url), errors);
+  const fallos = (await m.cdp('Page.getInstallabilityErrors', {}, (t) => t.url.startsWith(nueva.url))).installabilityErrors;
+  prueba('cumple los criterios de instalación de Chrome', fallos.length === 0, fallos);
+  if (await nueva.hay('Entendido')) await nueva.clic('Entendido');
+  const ofrece = await hasta(() => nueva.js('!!window.__instalar'), 10000);
+  prueba('Chrome avisa a la app de que se puede instalar', ofrece);
+  if (ofrece && prueba('y la app enseña su botón «Instalar Forja»', await nueva.hay('Instalar Forja'))) {
+    await nueva.clic('Instalar Forja');
+    await espera(2500);
+    await foto('instalar-dialogo');
+    nota('en pantalla:', (await m.etiquetas()).slice(0, 25));
+    const si = await m.nativo(/^(Instalar|Install)$/, 6000);
+    if (prueba('el botón abre el diálogo de instalación de Android', si)) { await m.tecla(4); await espera(1000); }
+  }
+  // Desde el menú de Chrome, con la beta.1: es la que tiene instalada la gente.
+  await p.abrir();
+  await p.ve(/Crea tu plan/, 60000);
+  await hasta(() => p.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 30000);
+  const menu = await m.nativo(/^(Personaliza y controla Google Chrome|Customize and control Google Chrome|Más opciones|More options)/, 8000);
+  if (menu) await m.pulsar(menu);
+  await espera(1500);
+  await foto('menu-de-chrome');
+  nota('menú de Chrome:', (await m.etiquetas()).slice(0, 40));
+  const anadir = await m.nativo(/^(Instalar aplicación|Instalar app|Install app|Añadir a pantalla de inicio|Añadir a la pantalla de inicio|Add to Home screen)/i, 6000);
+  if (!prueba('el menú de Chrome ofrece instalarla', anadir)) return false;
+  nota('se llama:', anadir.texto);
+  await m.pulsar(anadir);
+  await espera(2500);
+  await foto('instalar-menu');
+  nota('después:', (await m.etiquetas()).slice(0, 25));
+  for (let i = 0; i < 3; i++) { const b = await m.nativo(/^(Instalar|Install|Añadir|Add|Añadir automáticamente|Añadir a la pantalla de inicio|Add to home screen|Agregar)$/i, 5000); if (!b) break; nota('pulso:', b.texto); await m.pulsar(b); await espera(3000); await foto(`instalar-paso-${i + 1}`); }
+  await espera(8000);
+  await m.inicio();
+  await espera(1500);
+  await foto('pantalla-de-inicio');
+  const icono = await m.nativo(new RegExp(`^${NOMBRE}`), 10000);
+  if (!icono) { sinComprobar('app instalada en Android', 'el emulador no ha dejado el icono en la pantalla de inicio'); return false; }
+  m.volver = async () => { await m.inicio(); const e = await m.nativo(new RegExp(`^${NOMBRE}`), 10000); if (!e) throw new Error('no encuentro el icono'); await m.pulsar(e); await espera(1500); };
+  m.reabrir = () => m.volver();
+  p.s.escucharA((x) => x.instalada);
+  const abre = await p.s.nueva(() => m.volver(), 25000).then(() => true, () => false);
+  await foto('instalada');
+  if (!abre) { sinComprobar('app instalada en Android', `el icono no la abre a pantalla completa en el emulador (${await m.enPrimerPlano()})`); return false; }
+  await espera(1500);
+  await p.medirOrigen(0.3);
+  const x = await p.js(`({ modo: matchMedia('(display-mode: standalone)').matches, ventana: [innerWidth, innerHeight], pantalla: [screen.width, screen.height], zonas: __sonda.zonas() })`);
+  nota(x);
+  prueba('se abre como app, sin la barra de direcciones', x.modo, x);
+  return true;
+}
