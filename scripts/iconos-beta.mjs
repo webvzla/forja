@@ -29,4 +29,7 @@ copyFileSync(grande, 'public/icon-512.png');
 const reducida = (lado, salida) => foto(`<!doctype html><html><body style="margin:0;background:#0E0F13"><img src="${pathToFileURL(grande).href}" width="${lado}" height="${lado}" style="display:block"></body></html>`, salida, lado);
 reducida(192, resolve('public/icon-192.png'));
 reducida(180, resolve('public/apple-touch-icon.png'));
+// Android recorta el icono con la forma que quiera cada móvil (círculo, gota…) y solo respeta un círculo central del 80 %. Para ese
+// recorte va uno aparte (`maskable` en manifest.json): el mismo dibujo, centrado y algo más pequeño. Sin él sale encogido sobre blanco.
+foto(`<!doctype html><html><body style="margin:0;background:#0E0F13;overflow:hidden"><img src="${pathToFileURL(resolve('public/icon-512.png')).href}" width="512" height="512" style="display:block;transform-origin:256px 302px;transform:translateY(-46px) scale(.86)"></body></html>`, resolve('public/icon-maskable-512.png'), 512);
 console.log('Iconos de FORJA BETA generados en public/ (originales en assets/iconos-originales/).');

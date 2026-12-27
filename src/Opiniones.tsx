@@ -26,7 +26,7 @@ function Estrellas({ valor, onCambio }: { valor: number; onCambio: (n: number) =
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Valoración">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable key={n} accessibilityRole="radio" aria-checked={valor === n} accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} onPress={() => onCambio(valor === n ? 0 : n)} hitSlop={6}>
+        <Pressable key={n} accessibilityRole="radio" aria-checked={valor === n} accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} onPress={() => onCambio(valor === n ? 0 : n)} style={e.estrella}>
           <Text style={{ fontSize: tam(32), color: n <= valor ? c.oro : c.borde }}>{n <= valor ? '★' : '☆'}</Text>
         </Pressable>
       ))}
@@ -181,7 +181,7 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
               </View>
               {tecnico.sistema ? (
                 <>
-                  <Pressable accessibilityRole="button" accessibilityLabel={verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'} onPress={() => setVerUa(!verUa)} hitSlop={8}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'} onPress={() => setVerUa(!verUa)} style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={e.enlace}>{verUa ? 'Ocultar el identificador técnico del navegador' : 'Ver el identificador técnico del navegador'}</Text>
                   </Pressable>
                   {verUa ? <Text style={e.nota}>{tecnico.sistema}</Text> : null}
@@ -252,5 +252,6 @@ const e = StyleSheet.create({
   vista: { width: '100%', height: 200, borderRadius: 12, backgroundColor: c.campo },
   dato: { color: c.texto, fontSize: tam(14), lineHeight: tam(20), flexShrink: 1 },
   datoEtiqueta: { color: c.suave, fontWeight: '800' },
+  estrella: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   enlace: { color: c.oro, fontSize: tam(14), fontWeight: '700', textDecorationLine: 'underline' },
 });
