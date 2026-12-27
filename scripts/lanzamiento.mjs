@@ -70,6 +70,7 @@ if (process.argv.includes('--dist')) {
     const texto = js.replace(/\\x([0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})/g, (_, a, b) => String.fromCharCode(parseInt(a ?? b, 16)));
     si(!!titular && !!contacto && texto.includes(titular) && texto.includes(contacto), 'La web compilada lleva el nombre y el correo del titular', 'La web compilada no lleva el nombre y el correo del titular: saldría «[pendiente de confirmar]». Compila con EXPO_PUBLIC_TITULAR y EXPO_PUBLIC_CORREO_CONTACTO.');
     si(!/jfjvcndrssbbbfazqvbs/.test(js), 'La web compilada no apunta a forja-dev', 'La web compilada apunta a forja-dev (jfjvcndrssbbbfazqvbs). Nunca debe usarse para usuarios reales.');
+    si(!leer('dist/manifest.json').includes('PRUEBAS'), 'La web compilada no es la del entorno de pruebas', 'La web compilada es la del ENTORNO DE PRUEBAS (EXPO_PUBLIC_ENTORNO=pruebas). No se puede publicar.');
     si(!/sb_secret_[A-Za-z0-9_-]{10,}/.test(js), 'Sin claves secretas en la web compilada', 'La web compilada contiene una clave secreta.');
     // Solo la clave publicable nueva (sb_publishable_…): ninguna clave legacy (JWT con rol anon o service_role) debe ir en la web.
     si(/sb_publishable_[A-Za-z0-9_-]{20,}/.test(js), 'La web compilada usa una clave publicable (sb_publishable_…)', 'La web compilada no lleva ninguna clave sb_publishable_… (EXPO_PUBLIC_SUPABASE_ANON_KEY debe ser la clave publicable del proyecto).');

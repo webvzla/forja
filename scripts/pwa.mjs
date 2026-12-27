@@ -7,7 +7,7 @@
 // archivos con `cache: 'reload'` (si no, guardaría la portada vieja para el modo sin conexión) y pide la portada con
 // `cache: 'no-cache'` (siempre comprueba si hay una nueva).
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const dist = process.argv[2] ?? 'dist'; // las pruebas indican otra carpeta
@@ -20,6 +20,18 @@ const lista = (dir) =>
 // app, el lector de tickets y el captcha; y solo se puede hablar con la nube de FORJA. Las huellas de los scripts escritos dentro de
 // index.html se calculan aquí, así que cambiarlos no exige tocar nada más.
 const portada = join(dist, 'index.html');
+if (process.env.EXPO_PUBLIC_ENTORNO === 'pruebas') {
+  // Entorno de pruebas: nombre e iconos distintos (para tener las dos instaladas sin confundirlas) y fuera de los buscadores.
+  const cambiar = (f, pares) => {
+    let t = readFileSync(join(dist, f), 'utf8');
+    for (const [a, b] of pares) { if (!t.includes(a)) throw new Error(`${f} ha cambiado: no encuentro «${a}».`); t = t.replaceAll(a, b); }
+    writeFileSync(join(dist, f), t);
+  };
+  cambiar('manifest.json', [['"FORJA BETA"', '"FORJA PRUEBAS"']]);
+  cambiar('index.html', [['content="FORJA BETA"', 'content="FORJA PRUEBAS"'], ['<title>FORJA BETA</title>', '<title>FORJA PRUEBAS</title>\n    <meta name="robots" content="noindex, nofollow" />']]);
+  for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) copyFileSync(join(import.meta.dirname, 'entorno-pruebas', f), join(dist, f));
+  rmSync(join(dist, 'copias-personales'), { recursive: true, force: true }); // páginas de otra herramienta: solo hacen falta en la web publicada
+}
 const html = readFileSync(portada, 'utf8').replace(/ *<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '');
 const js = lista(join(dist, '_expo')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
 const nube = [...new Set(js.match(/https:\/\/[a-z0-9]{20}\.supabase\.co|http:\/\/127\.0\.0\.1:\d+/g) ?? [])];
