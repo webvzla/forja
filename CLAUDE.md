@@ -8,6 +8,7 @@ FORJA es una app de **gimnasio, comida y retos con amigos**: Expo + React Native
 
 - **Se trabaja en `desarrollo`.** Un push a `main` publica al momento en https://forjagym.app. No se toca `main` sin que el titular lo pida.
 - **El repositorio es público.** Nada de claves, correos, nombres reales ni fallos de seguridad sin arreglar, tampoco en commits o documentos.
+- **Se valida en https://pruebas.forjagym.app**, que usa otra base de datos (`forja-dev`). Nunca se prueba contra `forja-prod`.
 - **Migraciones**: las que están en `supabase/migrations/` ya están aplicadas (una prueba compara su huella). Un cambio en la base es siempre un archivo nuevo, y aplicarlo en producción lo decide el titular.
 - **Nada simulado como si fuera real**: ni botones sin función, ni cifras inventadas. Sin datos suficientes se dice qué falta.
 - **Las reglas de entreno, puntos y Arena** (`reglas.ts`, `xp.ts`, `competicion.ts`…) llevan huella en `consentimientos.test.mjs`. Si hay que corregir una, explica el motivo en `docs/DECISIONES.md`, actualiza la huella en el mismo commit y apúntalo en «Espera al titular» de `docs/ESTADO.md`: tiene que darlas por buenas antes de publicar.
@@ -22,6 +23,8 @@ npm run comprobar      # nombres, secretos, Academy, tipos y eslint
 npm run pruebas        # unitarias
 npm run pruebas:sql    # migraciones y permisos en un Postgres en memoria
 npm run pruebas:web    # navegador real contra una nube simulada (añade «-- robustez fase3» para pasar solo esas)
+npm run pruebas:actualizacion  # de la web publicada a la nueva, y vuelta atrás
+npm run pruebas:publicar       # la sube a pruebas.forjagym.app (docs/ENTORNO-DE-PRUEBAS.md); no toca producción
 npm run build:web      # compila en dist/
 npm run lanzamiento    # lo que debe cumplirse antes de publicar
 ```
