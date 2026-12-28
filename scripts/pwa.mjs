@@ -29,7 +29,7 @@ if (process.env.EXPO_PUBLIC_ENTORNO === 'pruebas') {
   };
   cambiar('manifest.json', [['"FORJA BETA"', '"FORJA PRUEBAS"']]);
   cambiar('index.html', [['content="FORJA BETA"', 'content="FORJA PRUEBAS"'], ['<title>FORJA BETA</title>', '<title>FORJA PRUEBAS</title>\n    <meta name="robots" content="noindex, nofollow" />']]);
-  for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) copyFileSync(join(import.meta.dirname, 'entorno-pruebas', f), join(dist, f));
+  for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) copyFileSync(join(import.meta.dirname, 'entorno-pruebas', f), join(dist, f));
   rmSync(join(dist, 'copias-personales'), { recursive: true, force: true }); // páginas de otra herramienta: solo hacen falta en la web publicada
 }
 const html = readFileSync(portada, 'utf8').replace(/ *<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '');

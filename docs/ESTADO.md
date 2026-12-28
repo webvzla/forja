@@ -78,7 +78,6 @@ Se han probado contra una nube simulada, no contra la de producción:
 
 ## Ideas para después
 
-- `adaptacion.test.mjs` depende del día: 8 de sus pruebas fallan de lunes a miércoles y pasan de jueves a domingo (ya ocurría antes de los cambios del 27-dic-2026). El 28, lunes, `npm run pruebas` da 277 de 285 por eso. `semanasSeguidas`, en `reglas.ts`, cuenta tramos de 7 días hacia atrás desde hoy, no semanas de calendario. Hay que decidir si se corrige la regla o la prueba.
 - Fijar las acciones de GitHub por hash de commit, comprobando cada uno en la API de GitHub.
 - `react-native-svg` y `expo` arrastran avisos de `npm audit` sin arreglo en su versión actual. No van en la web compilada: revisarlo al actualizar Expo.
 - La estimación de la foto del plato se pierde al cambiar de pestaña (solo con la IA encendida).
