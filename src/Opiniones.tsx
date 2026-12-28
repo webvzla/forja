@@ -53,14 +53,20 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
   const urlActual = useRef<string | null>(null);
   // La captura que ya está subida y espera a que se envíe la opinión: al reintentar se usa la misma en vez de subir otra.
   const subida = useRef<{ blob: Blob; ruta: string } | null>(null);
+  const enCurso = useRef(false); // un envío a medias: su captura no se toca aunque se cierre esta pantalla, porque la opinión va a llegar con ella
+  const cerrada = useRef(false);
   const puedeAdjuntar = Platform.OS === 'web' && conCuenta;
   const soltar = () => {
     if (urlActual.current) URL.revokeObjectURL(urlActual.current);
     urlActual.current = null;
+    if (enCurso.current) return;
     if (sb && subida.current) void sb.storage.from(BUCKET_ADJUNTOS).remove([subida.current.ruta]).catch(() => {}); // no se va a enviar: no se queda guardada
     subida.current = null;
   };
-  useEffect(() => soltar, []);
+  useEffect(() => {
+    cerrada.current = false;
+    return () => { cerrada.current = true; soltar(); };
+  }, []);
   const quitarAdjunto = () => { soltar(); setAdjunto(null); setErrorAdjunto(''); };
   const procesarArchivo = async (f: File) => {
     setErrorAdjunto('');
@@ -100,6 +106,7 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
 
   const enviar = async () => {
     setEstado('enviando');
+    enCurso.current = true;
     try {
       const u = await usuarioActual();
       if (!sb || !u) {
@@ -133,6 +140,9 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
     } catch {
       setMotivo('No se pudo enviar. Revisa tu conexión o mándalo por correo.');
       setEstado('error');
+    } finally {
+      enCurso.current = false;
+      if (cerrada.current) soltar();
     }
   };
 
@@ -228,7 +238,7 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
                     <Text style={e.nota} accessibilityLabel="Datos de la captura">
                       Captura lista · {adjunto.ancho} × {adjunto.alto} px · {formatoBytes(adjunto.blob.size)}{adjunto.reducida ? ' · reducida y sin datos ocultos' : ' · sin datos ocultos'}
                     </Text>
-                    <Pildora chica tipo="neutro" texto="🗑️ Quitar la captura" onPress={quitarAdjunto} />
+                    <Pildora chica tipo="neutro" texto="🗑️ Quitar la captura" deshabilitado={estado === 'enviando'} onPress={quitarAdjunto} />
                   </View>
                 ) : (
                   <Pildora chica tipo="neutro" texto={procesando ? 'Preparando la imagen…' : '📎 Añadir una captura'} deshabilitado={procesando} onPress={elegirCaptura} />

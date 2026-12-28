@@ -44,6 +44,7 @@ const BATERIAS = [
   ['fase3', 'sincuenta'],
   ['primer-uso', 'sincuenta', (_d, puerto) => [String(puerto)]],
   ['cuenta', 'simulado'],
+  ['entorno', 'simulado'],
 ].map(([guion, variante, extra, nombre = guion], i) => ({ guion, variante, extra: extra ?? (() => []), nombre, web: 15200 + i, api: 55400 + i, cdp: 19000 + i * 50 }));
 
 // Cada proceso va en su propio grupo: al acabar (o al interrumpir esto) se cierra el grupo entero. Si no, una batería que se corta a

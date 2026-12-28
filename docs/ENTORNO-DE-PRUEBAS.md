@@ -19,6 +19,13 @@ npm run pruebas:publicar -- --volver <id>   # vuelve a una de las 4 últimas (lo
 npm run pruebas:actualizacion               # ¿qué le pasará a quien ya usa la web publicada al actualizar? ¿y si hay que volver atrás?
 ```
 
+Una cuenta en dos dispositivos contra el entorno de verdad (entrar, sincronizar, sin conexión, borrar y que otra cuenta no vea nada):
+
+```bash
+FORJA_PRUEBA_WEB=https://pruebas.forjagym.app FORJA_PRUEBA_API=https://<forja-dev>.supabase.co \
+FORJA_PRUEBA_CUENTAS=<carpeta>/cuentas-de-prueba.json node scripts/pruebas/e2e-entorno.mjs <carpeta temporal>
+```
+
 ## Cómo funciona
 
 1. `scripts/entorno-pruebas/publicar.mjs` compila con `EXPO_PUBLIC_ENTORNO=pruebas` y sube el resultado a la rama `web-pruebas` (solo compilaciones; no se fusiona con nada). El archivo `ACTUAL` dice cuál se enseña.

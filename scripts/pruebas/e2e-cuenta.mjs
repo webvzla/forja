@@ -112,6 +112,46 @@ await pasar({
     prueba('en el dispositivo no queda nada de esa persona', quedan === '[]', quedan);
   },
 
+  // Va después del caso anterior: usa sus permisos para ver y borrar lo propio en el almacén.
+  'cerrar «Ayuda y opiniones» a medio enviar': async () => {
+    const d = await dispositivo('opinion');
+    const s = await cuenta('cuenta8@prueba.local');
+    await d.conSesion(s, demo);
+    await d.ir();
+    await d.ve(/Tu coach/);
+    const opinar = async (texto) => {
+      await ajustes(d);
+      await d.clic('💬 Ayuda y opiniones');
+      await d.escribir('Tu mensaje', texto);
+      await d.clic('📎 Añadir una captura');
+      await d.js(`(async () => {
+        const l = Object.assign(document.createElement('canvas'), { width: 40, height: 40 }); l.getContext('2d').fillRect(0, 0, 40, 40);
+        const t = new DataTransfer(); t.items.add(new File([await new Promise((si) => l.toBlob(si, 'image/png'))], 'captura.png', { type: 'image/png' }));
+        const i = document.querySelector('[data-forja=captura]'); i.files = t.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await d.ve(/Quitar la captura/, 10000);
+    };
+    const cerrar = async () => { await d.clic('Cerrar ayuda y opiniones', 0, true); await d.clic('Cerrar ajustes', 0, true); };
+    const guardadas = async () => (await sql('select o.adjunto, exists (select 1 from storage.objects x where x.name = o.adjunto) as esta from public.beta_opiniones o where o.user_id = $1', [s.user.id]));
+    // La opinión tarda en llegar y mientras tanto se cierra la pantalla.
+    await d.js(`(() => { const pide = window.fetch; window.fetch = async (...a) => { if (String(a[0]?.url ?? a[0]).includes('enviar_opinion')) await new Promise((l) => setTimeout(l, window.__tarda ?? 0)); return pide(...a); }; window.__tarda = 3000; })()`);
+    await opinar('Se cierra a medias');
+    await d.clic('Enviar', -1);
+    await hasta(async () => (await capturas(s.user.id)) === 1, 8000);
+    await cerrar();
+    await hasta(async () => (await guardadas()).length === 1, 10000);
+    await espera(1500);
+    const g = await guardadas();
+    prueba('la opinión llega, y con su captura', g.length === 1 && g[0].esta, g);
+    // Si no llega a enviarse, la captura no se queda guardada.
+    await d.js(`(() => { const pide = window.fetch; window.fetch = async (...a) => { if (String(a[0]?.url ?? a[0]).includes('enviar_opinion')) throw new TypeError('sin red'); return pide(...a); }; })()`);
+    await opinar('Esta no llega');
+    await d.clic('Enviar', -1);
+    await hasta(async () => (await capturas(s.user.id)) === 2, 8000);
+    await cerrar();
+    prueba('si no se llega a enviar, la captura se borra', (await hasta(async () => (await capturas(s.user.id)) === 1, 8000)) !== null && (await guardadas()).length === 1, await capturas(s.user.id));
+  },
+
   'móvil compartido': async () => {
     const d = await dispositivo('compartido');
     const a = await cuenta('cuenta5@prueba.local');
