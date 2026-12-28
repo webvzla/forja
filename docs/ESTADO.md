@@ -40,7 +40,7 @@ Pasadas el 2026-12-28 sobre este código, todas sin fallos:
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
 | Unitarias | `npm run pruebas` | 306 |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
-| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 13 baterías, 430 comprobaciones |
+| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 13 baterías, 432 comprobaciones |
 | De la web publicada a la beta.2 y vuelta atrás | `npm run pruebas:actualizacion` | 11 comprobaciones |
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.
