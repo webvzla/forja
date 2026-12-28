@@ -153,7 +153,7 @@ function RankingNube() {
           })}
         </Tarjeta>
       )}
-      <Pressable accessibilityRole="button" onPress={() => setReglas(true)} hitSlop={6}>
+      <Pressable accessibilityRole="button" onPress={() => setReglas(true)} style={e.pulsable}>
         <Text style={e.enlace}>¿Cómo se consiguen los puntos?</Text>
       </Pressable>
 
@@ -497,7 +497,7 @@ function TarjetaRetoNube({ reto, onCambio }: { reto: RetoNube; onCambio: () => v
       {invitados.length ? <Text style={e.nota}>Pendientes de unirse: {invitados.map((x) => x.apodo).join(', ')}</Text> : null}
       {reto.terminado ? <Aviso tipo={reto.cumplido ? 'ok' : 'info'} texto={reto.cumplido ? '¡Reto completado! +15 puntos en Arena.' : 'Esta vez no se llegó a la meta. ¡A por el siguiente!'} /> : null}
       {!reto.terminado && reto.mi_estado === 'aceptado' ? (
-        <Pressable accessibilityRole="button" onPress={() => accion(() => salirReto(reto.id))} hitSlop={6}>
+        <Pressable accessibilityRole="button" onPress={() => accion(() => salirReto(reto.id))} style={e.pulsable}>
           <Text style={[e.enlace, { color: c.suave, fontSize: tam(13) }]}>Salir del reto</Text>
         </Pressable>
       ) : null}

@@ -192,7 +192,7 @@ function Ranking({ d, estado, apodo }: { d: Datos; estado: EstadoDemo; apodo: st
             </View>
           );
         })}
-        <Pressable accessibilityRole="button" onPress={() => setReglas(true)} hitSlop={6}>
+        <Pressable accessibilityRole="button" onPress={() => setReglas(true)} style={e.pulsable}>
           <Text style={e.enlace}>¿Cómo se consiguen los puntos?</Text>
         </Pressable>
       </Tarjeta>
@@ -587,7 +587,8 @@ export const e = StyleSheet.create({
   valor: { color: c.oro, fontSize: tam(16), fontWeight: '900', minWidth: 56, textAlign: 'right' },
   codigo: { backgroundColor: c.campo, borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: c.borde, borderStyle: 'dashed' },
   codigoTexto: { color: c.oro, fontSize: tam(26), fontWeight: '900', letterSpacing: 3 },
-  rechazar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
+  pulsable: { minHeight: 44, justifyContent: 'center' }, // en la web `hitSlop` no agranda nada
+  rechazar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
   interruptor: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 10 },
   interruptorTexto: { color: c.texto, fontSize: tam(16), flex: 1 },
   perfilNombre: { color: c.texto, fontSize: tam(22), fontWeight: '900' },

@@ -15,6 +15,9 @@
       html, body { height: 100%; margin: 0; background: #0E0F13; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
+      input, textarea { scroll-margin: 12px; } /* al ponerlos a la vista (src/web.ts), que no queden pegados al borde */
+      /* Al dejar el dedo un momento sobre un botón, iPhone seleccionaba su texto y el toque se perdía. */
+      [role=button], [role=tab], [role=radio], [role=checkbox], [role=switch], button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       /* Portada mientras se descarga la app: React la sustituye en cuanto está lista. */
       .portada { margin: auto; padding: 24px; text-align: center; font: 600 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #A4A9B6; }
       .portada img { display: block; margin: 0 auto 18px; border-radius: 22px; }

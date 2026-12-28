@@ -75,6 +75,8 @@ async function abrir(ancho, alto, movil, nombre) {
       for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: c[0], y: c[1], button: 'left', clickCount: 1 });
       await espera(900);
     },
+    // Lo que hace Chrome en Android cuando sale el teclado: la ventana se queda más baja.
+    alto: async (h) => { await cmd('Emulation.setDeviceMetricsOverride', { width: ancho, height: h, deviceScaleFactor: 1, mobile: movil }); await espera(700); },
     captura: async (archivo) => { const r = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); writeFileSync(`${salida}/${archivo}`, Buffer.from(r.result.data, 'base64')); },
     cerrar: async () => { try { await cmd('Browser.close'); } catch { /* */ } await espera(500); try { ws.close(); } catch { /* */ } chrome.kill(); },
   };
@@ -93,6 +95,11 @@ const MEDIR = `(()=>{
   });
   return {desborde: document.documentElement.scrollWidth>ancho+1, scrollWidth: document.documentElement.scrollWidth, ancho, carruseles, recortados};
 })()`;
+
+// Botones por debajo de 44 px en lo que haya delante (la pantalla o el diálogo de encima).
+const PEQUENOS = `(()=>{const m=[...document.querySelectorAll('[aria-modal=true]')].at(-1)??document.body;return [...m.querySelectorAll('button,a[href],input,textarea,[role=button],[role=tab],[role=radio],[role=checkbox],[role=switch],[role=link]')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<43.5||r.height<43.5)}).map(e=>(e.getAttribute('aria-label')||e.textContent).slice(0,40)+' '+Math.round(e.getBoundingClientRect().width)+'×'+Math.round(e.getBoundingClientRect().height))})()`;
+// Cuánto se ve del campo con el foco, contando lo que tapan o recortan los demás (0 a 1).
+const VISTO = `(()=>{const e=document.activeElement,r=e.getBoundingClientRect();let a=r.top,b=r.bottom;for(let p=e.parentElement;p;p=p.parentElement)if(getComputedStyle(p).overflowY!=='visible'){const q=p.getBoundingClientRect();a=Math.max(a,q.top);b=Math.min(b,q.bottom)}return Math.max(0,Math.min(b,innerHeight)-Math.max(a,0))/r.height})()`;
 
 const PESTANAS = ['Coach', 'Rutinas', 'Comida', 'Arena', 'Progreso'];
 
@@ -149,6 +156,32 @@ async function recorrer(nombre, ancho, alto, movil) {
     const m2 = await A.js(MEDIR);
     prueba('la pantalla de ayuda no se desborda', m2 && !m2.desborde, m2);
     await A.captura(`${nombre}-Ayuda.png`);
+    await A.clic('⭐ Valorar FORJA');
+    const p2 = await A.js(PEQUENOS);
+    prueba('todos sus botones miden al menos 44 px (también las estrellas)', p2.length === 0, p2);
+    await A.clic('Cerrar ayuda y opiniones', 0, true);
+    await A.clic('Cerrar ajustes', 0, true);
+
+    if (movil) {
+      console.log(' Entreno con el teclado abierto');
+      await A.clic('Rutinas', -1);
+      await A.clic('Empezar', 0);
+      if (/¿Cómo estás hoy\?/.test(await A.texto())) await A.clic('Empezar', -1);
+      await A.clic('Serie 1 hecha', 0, true);
+      prueba('la barra del descanso está puesta', /Descanso\n/.test(await A.texto()));
+      const campos = await A.js(`[...document.querySelectorAll('input')].map(e=>e.getAttribute('aria-label')).filter(x=>/, kilos$/.test(x)).filter((_,i,l)=>i%5===1||i===l.length-1)`);
+      const cortados = [];
+      for (const x of campos) {
+        await A.clic(x, 0, true);
+        await A.alto(alto - 300);
+        const v = await A.js(VISTO);
+        if (v < 0.99) cortados.push(`${x}: se ve el ${Math.round(v * 100)} %`);
+        if (x === campos.at(-1)) await A.captura(`${nombre}-teclado.png`);
+        await A.js('document.activeElement.blur()');
+        await A.alto(alto);
+      }
+      prueba(`con el teclado de Android, los campos de kilos (${campos.length} repartidos) se ven enteros sobre la barra del descanso`, campos.length > 3 && cortados.length === 0, cortados);
+    }
     prueba('sin errores de JavaScript', A.errores.length === 0, A.errores.slice(0, 2));
   } finally {
     await A.cerrar();

@@ -37,7 +37,7 @@ import { Icono, NombreIcono } from './src/Iconos';
 import { useAtras } from './src/atras';
 import { Bienvenida, BannerVersion } from './src/Beta';
 import { EstadoVersion, comprobarVersion } from './src/version';
-import { exportarCopia } from './src/web';
+import { campoALaVista, exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
 const DANADO_VISTO = 'mi-gym:danado-visto';
@@ -230,6 +230,8 @@ function Forja() {
     }
     return () => sub?.data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => (Platform.OS === 'web' ? campoALaVista() : undefined), []);
 
   // Bienvenida a la beta (una sola vez por dispositivo) y aviso de «hay una versión nueva» (solo en la web publicada).
   const hayDatos0 = datos !== null;
