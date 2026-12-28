@@ -3,7 +3,26 @@
 // su icono. De paso se apunta cómo se llama cada paso: es lo que tiene que decir la guía de src/Instalar.tsx.
 const NOMBRE = 'FORJA BETA';
 
-export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p) {
+// Qué alto da iOS a la app instalada con cada forma de pedirlo: con la barra de estado transparente, `100%` se queda corto.
+async function medidas({ nota, foto, espera }, p) {
+  if (await p.hay('Entendido')) await p.clic('Entendido');
+  for (const css of ['', 'min-height: calc(100% + env(safe-area-inset-top))', 'height: 100vh', 'height: 100lvh', 'height: calc(100% + env(safe-area-inset-top))']) {
+    await p.js(`(document.documentElement.style.cssText = ${JSON.stringify(css)}, 1)`);
+    await espera(1200);
+    nota(css || 'tal cual', await p.js(`(() => {
+      const f = document.createElement('div'), u = document.createElement('div');
+      f.style.cssText = 'position:fixed;inset:0;visibility:hidden'; u.style.cssText = 'position:absolute;visibility:hidden;width:1px';
+      document.body.append(f, u);
+      const alto = (x) => { u.style.height = x; return u.getBoundingClientRect().height; };
+      const r = { ventana: innerHeight, documento: document.documentElement.clientHeight, app: document.getElementById('root').getBoundingClientRect().height, fijo: f.getBoundingClientRect().height, visible: visualViewport.height, vh: alto('100vh'), dvh: alto('100dvh'), svh: alto('100svh'), lvh: alto('100lvh'), pantalla: screen.height, zonas: __sonda.zonas(), desplazado: scrollY };
+      f.remove(); u.remove();
+      return r;
+    })()`));
+    await foto(`alto-${css.replace(/[^a-z0-9]+/g, '-') || 'tal-cual'}`);
+  }
+}
+
+export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, soloMedir }, p) {
   console.log('\nInstalar en el iPhone');
   await p.abrir();
   await p.ve(/Crea tu plan/, 60000);
@@ -12,15 +31,17 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p
   await foto('safari-barra');
   const boton = (nombres) => `type == 'XCUIElementTypeButton' AND visible == 1 AND label IN {${nombres.map((x) => `'${x}'`).join(', ')}}`;
   const pasos = [];
-  const pulsar = async (nombre, predicado, max) => { const e = await m.nativo(predicado, max); if (!e) return false; const r = await m.rect(e); pasos.push(`${await m.nombreDe(e)} (${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)})`); await m.pulsar(e); await espera(1200); await foto(`instalar-${nombre}`); return true; };
+  const pulsar = async (nombre, predicado, max) => { const e = await m.nativo(predicado, max); if (!e) return false; const r = await m.rect(e); pasos.push(`${await m.nombreDe(e)} (${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)})`); if (!(await m.pulsarNativo(predicado, 1000))) return false; await espera(2500); await foto(`instalar-${nombre}`); return true; };
+  const deLaPagina = new Set(await m.etiquetas());
+  const nuevas = async () => (await m.etiquetas()).filter((x) => !deLaPagina.has(x)).slice(0, 60);
   const compartir = boton(['Compartir', 'Share']);
   if (!(await pulsar('compartir', compartir, 3000))) {
     nota('en la barra de Safari no hay «Compartir» a la vista; hay:', (await m.etiquetas('Button')).slice(0, 40));
     await pulsar('mas', boton(['Más', 'More', 'Más opciones', 'Menú de página', 'Page Menu', 'Menú de la página']), 4000);
-    nota('tras «Más»:', (await m.etiquetas()).slice(0, 40));
+    nota('tras «Más»:', await nuevas());
     await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000);
   }
-  nota('en el menú de compartir:', (await m.etiquetas()).slice(0, 60));
+  nota('en el menú de compartir:', await nuevas());
   const anadir = `label IN {'Añadir a pantalla de inicio', 'Agregar a inicio', 'Añadir a la pantalla de inicio', 'Add to Home Screen'} AND visible == 1`;
   let ok = await pulsar('anadir-a-inicio', anadir, 3000);
   for (let i = 0; i < 4 && !ok; i++) {
@@ -28,8 +49,8 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p
     if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
     ok = await pulsar('anadir-a-inicio', anadir, 2500);
   }
-  if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await m.etiquetas())) { nota((await m.arbol()).slice(0, 9000)); return false; }
-  nota('en la hoja de añadir:', (await m.etiquetas('Button|StaticText|TextField|Switch')).slice(0, 30));
+  if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await nuevas())) return false;
+  nota('en la hoja de añadir:', (await m.etiquetas('Button|StaticText|TextField|Switch')).filter((x) => !deLaPagina.has(x)).slice(0, 30));
   await pulsar('anadir', boton(['Añadir', 'Agregar', 'Add']), 5000);
   nota('pasos de verdad:', pasos.join(' → '));
   await espera(1500);
@@ -64,7 +85,8 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta }, p
   nota(x);
   await foto('instalada');
   prueba('se abre a pantalla completa, sin las barras de Safari', x.modo && x.ios === true && x.ventana[0] === x.pantalla[0] && x.ventana[1] >= x.pantalla[1] - 1, x);
-  prueba('la app ocupa todo el alto (sin franja vacía abajo)', Math.abs(x.alto - x.ventana[1]) < 2, x);
+  prueba('la app llega hasta el borde de abajo (sin franja vacía)', x.alto >= x.pantalla[1] - 1, x);
+  if (soloMedir) await medidas({ nota, foto, espera }, p);
   return true;
 }
 

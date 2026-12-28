@@ -63,11 +63,12 @@
   envolver(Navigator.prototype, 'share', 'compartir', function (a) { let x = a[0] || {}; return { texto: x.text, archivos: (x.files || []).map(function (f) { return f.name + ' ' + f.type + ' ' + f.size; }) }; });
   envolver(window.Clipboard && Clipboard.prototype, 'writeText', 'copiar', function (a) { return a[0]; });
   if (window.speechSynthesis) {
-    let decir = speechSynthesis.speak.bind(speechSynthesis);
-    speechSynthesis.speak = function (u) {
+    // En el prototipo: Safari descarta lo que se cuelga del propio objeto.
+    let prototipo = Object.getPrototypeOf(speechSynthesis), decir = prototipo.speak;
+    prototipo.speak = function (u) {
       ['start', 'end', 'error'].forEach(function (x) { u.addEventListener(x, function (e) { apuntar('voz', { que: x, texto: u.text, error: e.error }); }); });
       apuntar('voz', { que: 'pedida', texto: u.text });
-      return decir(u);
+      return decir.call(this, u);
     };
   }
   let pulsarArchivo = HTMLInputElement.prototype.click;
@@ -99,6 +100,10 @@
     let l = Array.prototype.filter.call(document.querySelectorAll(aria ? '[aria-label]' : 'div,span,a,h1,h2,h3'), function (e) { return aria ? e.getAttribute('aria-label') === t : e.children.length === 0 && e.textContent.trim() === t; }).filter(visible);
     return l.at(i || 0) || null;
   };
+  // Con el teclado abierto, iOS mueve la ventana entera y las posiciones que da ya son las de lo que se ve; en los demás hay que
+  // descontar lo que se ha desplazado la parte visible.
+  let enIos = /iPhone|iPad/.test(navigator.userAgent);
+  let desplazado = function () { let v = visualViewport; return enIos ? { x: 0, y: 0 } : { x: v.offsetLeft, y: v.offsetTop }; };
   let pausa = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   // Lleva el elemento a la vista y dice dónde está dentro de lo que se ve (con el teclado abierto, solo una parte).
   S.apuntarA = async function (e) {
@@ -106,11 +111,11 @@
     e.scrollIntoView({ block: 'center' });
     let antes = null;
     for (let n = 0; n < 12; n++) { await pausa(80); let a = e.getBoundingClientRect(); if (antes && Math.abs(a.top - antes.top) < 0.5 && Math.abs(a.left - antes.left) < 0.5) break; antes = a; }
-    let r = e.getBoundingClientRect(), v = window.visualViewport;
+    let r = e.getBoundingClientRect(), v = desplazado();
     S.objetivo = e; S.toque = null;
     let x = r.x + r.width / 2, y = r.y + r.height / 2;
     let encima = document.elementFromPoint(x, y);
-    return { x: x - v.offsetLeft, y: y - v.offsetTop, cx: x, cy: y, tapado: encima && !(e === encima || e.contains(encima) || encima.contains(e)) ? (encima.getAttribute('aria-label') || encima.textContent || encima.tagName).slice(0, 60) : null };
+    return { x: x - v.x, y: y - v.y, cx: x, cy: y, tapado: encima && !(e === encima || e.contains(encima) || encima.contains(e)) ? (encima.getAttribute('aria-label') || encima.textContent || encima.tagName).slice(0, 60) : null };
   };
   S.zonas = function () {
     let d = document.createElement('div');
@@ -150,24 +155,25 @@
   };
   // Dónde está el campo con el foco respecto a lo que se ve de verdad (sin lo que tapa el teclado).
   S.foco = function () {
-    let e = document.activeElement, v = visualViewport, r = e && e.getBoundingClientRect();
+    let e = document.activeElement, v = visualViewport, d = desplazado(), r = e && e.getBoundingClientRect();
     // Lo que queda a la vista después de los recortes de sus contenedores (la barra del descanso, la de pestañas…) y del teclado.
-    let a = Math.max(r.top, v.offsetTop), b = Math.min(r.bottom, v.offsetTop + v.height);
+    let a = Math.max(r.top, d.y), b = Math.min(r.bottom, d.y + v.height);
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { let q = p.getBoundingClientRect(); a = Math.max(a, q.top); b = Math.min(b, q.bottom); }
-    return { seVe: r.height ? Math.max(0, Math.round((b - a) / r.height * 100) / 100) : 0, campo: e && e.getAttribute('aria-label'), arriba: r && Math.round(r.top - v.offsetTop), abajo: r && Math.round(r.bottom - v.offsetTop), visto: Math.round(v.height), innerHeight: innerHeight, escala: v.scale, desplazado: [Math.round(scrollX), Math.round(scrollY), Math.round(v.offsetTop)] };
+    return { seVe: r.height ? Math.max(0, Math.round((b - a) / r.height * 100) / 100) : 0, campo: e && e.getAttribute('aria-label'), arriba: r && Math.round(r.top - d.y), abajo: r && Math.round(r.bottom - d.y), visto: Math.round(v.height), innerHeight: innerHeight, documento: document.documentElement.clientHeight, escala: v.scale, desplazado: [Math.round(scrollX), Math.round(scrollY), Math.round(v.offsetTop)] };
   };
 
   // ---- Preguntas de la prueba ----
   S.hacer = function (id, f) {
-    if (hechas[id]) return;
-    hechas[id] = true;
-    Promise.resolve().then(f).then(function (v) { return { v: v === undefined ? null : v }; }, function (e) { return { e: String((e && e.stack) || e) }; }).then(function (r) { return enviar('respuesta/' + id, r); }).catch(function () {}).then(esperar);
+    if (!hechas[id]) hechas[id] = Promise.resolve().then(f).then(function (v) { return { v: v === undefined ? null : v }; }, function (e) { return { e: String((e && e.stack) || e) }; });
+    // Si la respuesta se pierde por el camino, el servidor repite la orden: no se ejecuta otra vez, solo se contesta otra vez.
+    hechas[id].then(function (r) { return enviar('respuesta/' + id, r); }).catch(function () {}).then(esperar);
   };
   function esperar() {
     fetch('/__sonda/espera?yo=' + yo + '&instalada=' + (S.instalada ? 1 : 0), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (o) {
-        if (!o.id || hechas[o.id]) return setTimeout(esperar, 50);
+        if (!o.id) return setTimeout(esperar, 50);
+        if (hechas[o.id]) return S.hacer(o.id);
         let e = document.createElement('script');
         e.src = '/__sonda/orden/' + o.id + '.js';
         e.onload = function () { e.remove(); };

@@ -90,7 +90,7 @@ function pagina(s) {
       const alto = await s.js(`/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && __sonda.sinTeclado || (__sonda.sinTeclado = innerHeight)`);
       await p.aria(etiqueta, i);
       if (tactil) {
-        const abierto = await hasta(async () => { const f = await s.js('__sonda.foco()'); return f.visto < alto - 100 || f.innerHeight < alto - 100 ? f : null; }, 5000);
+        const abierto = await hasta(async () => { const f = await s.js('__sonda.foco()'); return f.visto < alto - 100 || f.innerHeight < alto - 100 ? f : null; }, 15000);
         await espera(500);
         const f = await s.js('__sonda.foco()');
         if (comprobar) {
@@ -137,7 +137,10 @@ function pagina(s) {
 // Con sus medallas ya vistas: si no, su aviso tapa unos segundos lo que se quiere tocar.
 const demo = () => { const d = datosDemo(); return { ...d, medallasVistas: medallas(d).filter((x) => x.hecho).map((x) => x.id) }; };
 const PESTANAS = ['Coach', 'Rutinas', 'Comida', 'Arena', 'Progreso'];
-const pestana = async (p, nombre) => { await p.tocar(`[...document.querySelectorAll('[role=tab]')].filter((e) => e.textContent.trim() === ${t(nombre)}).at(-1)`, `pestaña ${nombre}`); await espera(500); };
+const pestana = async (p, nombre) => {
+  const cual = `[...document.querySelectorAll('[role=tab]')].filter((e) => e.textContent.trim() === ${t(nombre)}).at(-1)`;
+  for (let i = 0; i < 3; i++) { await p.tocar(cual, `pestaña ${nombre}`); await espera(500); if (await p.js(`${cual}?.getAttribute('aria-selected') === 'true'`)) return; nota(`la pestaña ${nombre} no ha cambiado con el toque`); }
+};
 
 // ---------- Primer uso y uso diario, sin cuenta ----------
 async function uso(p, donde) {
@@ -235,6 +238,20 @@ async function uso(p, donde) {
   const d = await p.datos();
   prueba('se apuntan la comida y el agua', JSON.stringify(d.comida).includes('Tortilla') && Object.values(d.agua)[0] === 250, { comida: d.comida, agua: d.agua });
   for (const x of ['Despensa', 'Recetas', 'Menú']) { await p.clic(x, 0); await espera(600); await p.medir(`Comida ${x}`); }
+  // Un diálogo con campos: con el teclado abierto tiene que verse el campo que se escribe y poder terminar.
+  await p.clic('Despensa', 0);
+  await p.escribir('Alimento', 'Kimchi');
+  await p.escribir('Cantidad', '200');
+  await p.cerrarTeclado();
+  await p.clic('Añadir', 0);
+  if (prueba('un producto desconocido abre su diálogo', await p.ve(/Crear "Kimchi"/, 5000))) {
+    await p.escribir('Proteína del alimento', '2');
+    await p.escribir('Grasa del alimento', '1', { comprobar: 'Diálogo con campos' });
+    await p.clic('Guardar alimento');
+    prueba('y se guarda sin cerrar antes el teclado', await hasta(async () => (await p.datos()).despensa.some((x) => x.cantidad === 200), 5000) && !/Crear "Kimchi"/.test(await p.texto()), (await p.datos()).despensa);
+    await p.js('document.activeElement.blur()');
+    await espera(800);
+  }
 
   console.log(`\n${donde}: Ajustes y tema claro`);
   await pestana(p, 'Coach');
@@ -527,8 +544,7 @@ async function opinion(p, id) {
   let elegida = null;
   if (cual === 'iphone' && process.env.CON_FOTO) {
     await p.clic('📎 Añadir una captura');
-    const fototeca = await m.nativo(`label IN {'Fototeca', 'Photo Library'}`, 8000);
-    if (fototeca) await m.pulsar(fototeca);
+    await m.pulsarNativo(`label IN {'Fototeca', 'Photo Library'} AND type == 'XCUIElementTypeButton'`, 8000);
     await espera(4000);
     await foto('fototeca');
     const fotos = await m.nativos(`type == 'XCUIElementTypeImage' AND (label BEGINSWITH 'Foto' OR label BEGINSWITH 'Photo' OR identifier == 'PXGGridLayout-Info')`).catch(() => []);
@@ -583,8 +599,10 @@ await parte('conexion', async () => {
 });
 await parte('beta1', async () => { const p = await abrirWeb(5202, 'beta1'); await p.calibrar(); await beta1(p, 'Navegador'); });
 await parte('cuenta', async () => { if (m.adb) m.adb('reverse', 'tcp:54321', 'tcp:54321'); const p = await abrirWeb(5203, 'cuenta'); await p.calibrar(); await cuenta(p, 'Navegador'); });
+const comun = { m, prueba, nota, foto, sinComprobar, espera, hasta };
+// Pasada corta, solo si se pide: instala la beta.2 en el iPhone y mide el alto de la pantalla completa.
+await parte('medidas', async () => { await instalarIphone({ ...comun, soloMedir: true }, await abrirWeb(5206, 'beta2')); });
 await parte('instalada', async () => {
-  const comun = { m, prueba, nota, foto, sinComprobar, espera, hasta };
   const p = await abrirWeb(5204, 'beta1');
   const abierta = cual === 'iphone' ? await instalarIphone(comun, p) : await instalarAndroid(comun, p, await abrirWeb(5205, 'beta2'));
   if (!abierta) return;

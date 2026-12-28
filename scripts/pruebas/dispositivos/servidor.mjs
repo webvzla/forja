@@ -75,7 +75,7 @@ export async function servir(puerto, inicial) {
     poner: (d) => { dist = d; },
     cortar: (si = true) => { cortado = si; },
     // Apaga el servidor de verdad (ni siquiera la sonda contesta).
-    apagar: () => new Promise((r) => { servidor.close(r); servidor.closeAllConnections(); }),
+    apagar: () => new Promise((r) => { actual = null; servidor.close(r); servidor.closeAllConnections(); }),
     encender: escuchar,
     // A partir de ahora solo se escucha a las páginas que cumplan esto (p. ej. la app instalada y no la pestaña de Safari).
     escucharA: (f) => { filtro = f; if (actual && !f(actual)) actual = null; },
@@ -91,6 +91,8 @@ export async function servir(puerto, inicial) {
       const r = await new Promise((resolver, mal) => {
         ordenes.set(id, { codigo, resolver });
         pendiente = id;
+        const otra = setInterval(() => { if (!pendiente && ordenes.has(id)) pendiente = id; else if (!ordenes.has(id)) clearInterval(otra); }, 9000);
+        otra.unref();
         setTimeout(() => mal(new Error(`la página no contesta: ${codigo.slice(0, 80)}`)), max).unref();
       }).finally(() => { ordenes.delete(id); if (pendiente === id) pendiente = null; });
       if (r.e) throw new Error(`en la página: ${r.e.slice(0, 300)} ← ${codigo.slice(0, 100)}`);

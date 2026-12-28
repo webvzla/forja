@@ -1,7 +1,7 @@
 name: Dispositivos
 # FORJA en motores REALES: Safari en el simulador de iPhone (tres generaciones de iOS), Safari de macOS y Chrome en el emulador de
 # Android. Se toca la pantalla y se escribe con el teclado del sistema, y se instala en la pantalla de inicio. A mano, o al subir la
-# rama de pruebas («[solo android]», «[solo iphone]» o «[solo safari]» en el mensaje del commit limita los dispositivos). No publica nada, no usa claves y no toca la nube real: la cuenta es contra una nube simulada dentro del ejecutor.
+# rama de pruebas («[solo android]», «[solo iphone]» o «[solo safari]» en el mensaje del commit limita los dispositivos y «[partes uso,cuenta]», lo que se prueba). No publica nada, no usa claves y no toca la nube real: la cuenta es contra una nube simulada dentro del ejecutor.
 on:
   push:
     branches: [pruebas-dispositivos]
@@ -18,6 +18,7 @@ concurrency:
 env:
   WDA_VERSION: 17.5.1
   PARTES: ${{ inputs.partes }}
+  MENSAJE: ${{ github.event.head_commit.message }}
 jobs:
   compilar:
     name: Compilar las webs de prueba
@@ -118,7 +119,7 @@ jobs:
       - name: Comprobar
         env:
           CON_FOTO: '1'
-        run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs iphone webs capturas $PARTES
+        run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs iphone webs capturas $(node -p "process.env.PARTES || (process.env.MENSAJE || '').match(/\\[partes ([a-z0-9,]+)\\]/)?.[1] || ''")
       - name: Capturas (reducidas, dentro del registro)
         if: always()
         run: node scripts/pruebas/dispositivos/capturas.mjs capturas
@@ -150,7 +151,7 @@ jobs:
           path: webs
       - run: sudo safaridriver --enable && sw_vers -productVersion
       - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
-      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs safari webs capturas $PARTES
+      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs safari webs capturas $(node -p "process.env.PARTES || (process.env.MENSAJE || '').match(/\\[partes ([a-z0-9,]+)\\]/)?.[1] || ''")
       - name: Capturas (reducidas, dentro del registro)
         if: always()
         run: node scripts/pruebas/dispositivos/capturas.mjs capturas
@@ -213,7 +214,7 @@ jobs:
           adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
           adb shell getprop ro.build.fingerprint
       - run: nohup node supabase/pruebas/servidor-simulado.mjs 54321 > "$RUNNER_TEMP/nube.log" 2>&1 & sleep 8
-      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs android webs capturas $PARTES
+      - run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs android webs capturas $(node -p "process.env.PARTES || (process.env.MENSAJE || '').match(/\\[partes ([a-z0-9,]+)\\]/)?.[1] || ''")
       - name: Capturas (reducidas, dentro del registro)
         if: always()
         run: node scripts/pruebas/dispositivos/capturas.mjs capturas

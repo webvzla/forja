@@ -77,6 +77,15 @@ async function iphone(salida) {
     rect: async (e) => (await pedir(base, 'GET', `${s}/element/${e}/rect`)).value,
     nombreDe: async (e) => (await pedir(base, 'GET', `${s}/element/${e}/attribute/label`)).value,
     pulsar: async (e) => { const r = await d.rect(e); await d.tocarPantalla(r.x + r.width / 2, r.y + r.height / 2); await espera(900); },
+    // Busca y toca lo que cumpla el predicado; si se está moviendo o desaparece mientras tanto, lo vuelve a intentar.
+    pulsarNativo: async (predicado, max = 8000) => {
+      for (let i = 0; i < 4; i++) {
+        const e = await d.nativo(predicado, i ? 2000 : max);
+        if (!e) return false;
+        try { let a = await d.rect(e); for (let n = 0; n < 6; n++) { await espera(300); const b = await d.rect(e); if (a.x === b.x && a.y === b.y) break; a = b; } await d.pulsar(e); return true; } catch (x) { if (!/stale/.test(x.message)) throw x; }
+      }
+      return false;
+    },
     arbol: async () => (await pedir(base, 'GET', `${s}/source?format=description`)).value,
     girar: async (o) => { await post('/orientation', { orientation: o }); await espera(1500); },
     sesionNueva: async () => { s = await abrirSesion(); },
