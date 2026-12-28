@@ -166,6 +166,14 @@ async function uso(p, donde) {
   const nav = await p.js(`(async () => ({ ua: navigator.userAgent, seguro: isSecureContext, almacen: (() => { try { localStorage.setItem('_', '1'); localStorage.removeItem('_'); return true; } catch { return false; } })(), azar: !!crypto.getRandomValues && !!crypto.randomUUID && !!crypto.subtle, trabajador: 'serviceWorker' in navigator, caches: 'caches' in window, pantalla: 'wakeLock' in navigator, voz: 'speechSynthesis' in window, voces: 'speechSynthesis' in window ? speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang)).length : 0, compartir: !!navigator.share, archivoJson: !!navigator.canShare?.({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] }), archivoPng: !!navigator.canShare?.({ files: [new File(['x'], 'a.png', { type: 'image/png' })] }), portapapeles: !!navigator.clipboard?.writeText, sonido: !!(window.AudioContext || window.webkitAudioContext), persistente: await navigator.storage?.persisted?.(), modo: matchMedia('(display-mode: standalone)').matches ? 'instalada' : 'navegador', vibrar: 'vibrate' in navigator }))()`);
   nota(nav);
   prueba('contexto seguro, almacenamiento, azar criptográfico, service worker y caché', nav.seguro && nav.almacen && nav.azar && nav.trabajador && nav.caches, nav);
+  // Lo mínimo que hace falta para reducir una captura o leer un ticket, sin nada de FORJA por medio.
+  nota('lienzo:', await p.js(`(async () => {
+    const c = document.createElement('canvas'); c.width = c.height = 20; const x = c.getContext('2d'); x.fillStyle = '#c00'; x.fillRect(0, 0, 20, 20);
+    const r = { punto: [...x.getImageData(5, 5, 1, 1).data] };
+    for (const f of ['png', 'jpeg', 'webp']) { r[f] = await new Promise((ok) => c.toBlob((b) => ok(b ? b.type + ' ' + b.size : null), 'image/' + f)); r['url-' + f] = c.toDataURL('image/' + f).slice(0, 26); }
+    try { const o = new OffscreenCanvas(20, 20); o.getContext('2d').fillRect(0, 0, 9, 9); const b = await o.convertToBlob(); r.fuera = b.type + ' ' + b.size; } catch (e) { r.fuera = String(e); }
+    return r;
+  })()`));
   prueba('sonido, voz y portapapeles', nav.sonido && (nav.voz || cual === 'webkitgtk') && nav.portapapeles, nav); // WebKitGTK no trae voz
 
   console.log(`\n${donde}: primer uso`);

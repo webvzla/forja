@@ -81,11 +81,12 @@ async function iphone(salida) {
     clicNativo: async (e) => { await post(`/element/${e}/click`); await espera(900); },
     pulsar: async (e) => { const r = await d.rect(e); await d.tocarPantalla(r.x + r.width / 2, r.y + r.height / 2); await espera(900); },
     // Busca y toca lo que cumpla el predicado; si se está moviendo o desaparece mientras tanto, lo vuelve a intentar.
-    pulsarNativo: async (predicado, max = 8000) => {
+    // `porElemento`: en las hojas de iOS 26 y 27 la posición que da el sistema no es la que se ve; ahí se toca el propio elemento.
+    pulsarNativo: async (predicado, max = 8000, porElemento = false) => {
       for (let i = 0; i < 4; i++) {
         const e = await d.nativo(predicado, i ? 2000 : max);
         if (!e) return false;
-        try { let a = await d.rect(e); for (let n = 0; n < 6; n++) { await espera(300); const b = await d.rect(e); if (a.x === b.x && a.y === b.y) break; a = b; } await d.pulsar(e); return true; } catch (x) { if (!/stale/.test(x.message)) throw x; }
+        try { let a = await d.rect(e); for (let n = 0; n < 6; n++) { await espera(300); const b = await d.rect(e); if (a.x === b.x && a.y === b.y) break; a = b; } await (porElemento ? d.clicNativo(e) : d.pulsar(e)); return true; } catch (x) { if (!/stale/.test(x.message)) throw x; }
       }
       return false;
     },

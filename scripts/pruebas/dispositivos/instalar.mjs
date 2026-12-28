@@ -32,7 +32,7 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
   await foto('safari-barra');
   const boton = (nombres) => `type == 'XCUIElementTypeButton' AND visible == 1 AND label IN {${nombres.map((x) => `'${x}'`).join(', ')}}`;
   const pasos = [];
-  const pulsar = async (nombre, predicado, max) => { const e = await m.nativo(predicado, max); if (!e) return false; const r = await m.rect(e); pasos.push(`${await m.nombreDe(e)} (${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)})`); if (!(await m.pulsarNativo(predicado, 1000))) return false; await espera(2500); await foto(`instalar-${nombre}`); return true; };
+  const pulsar = async (nombre, predicado, max, porElemento = false) => { const e = await m.nativo(predicado, max); if (!e) return false; const r = await m.rect(e); pasos.push(`${await m.nombreDe(e)} (${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)})`); if (!(await m.pulsarNativo(predicado, 1000, porElemento))) return false; await espera(2500); await foto(`instalar-${nombre}`); return true; };
   const deLaPagina = new Set(await m.etiquetas());
   const nuevas = async () => (await m.etiquetas()).filter((x) => !deLaPagina.has(x)).slice(0, 60);
   const compartir = boton(['Compartir', 'Share']);
@@ -47,10 +47,10 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
   if (!(await m.nativo(hoja, 8000))) { await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); }
   nota('en el menú de compartir:', await nuevas());
   const anadir = `label IN {'Añadir a pantalla de inicio', 'Agregar a inicio', 'Añadir a la pantalla de inicio', 'Add to Home Screen'} AND visible == 1`;
-  let ok = await pulsar('anadir-a-inicio', anadir, 3000);
+  let ok = await pulsar('anadir-a-inicio', anadir, 3000, true);
   for (let i = 0; i < 4 && !ok; i++) {
     // Si la hoja se ha cerrado sola, se vuelve a abrir.
-    if (!(await m.nativo(hoja, 1500))) { nota('la hoja de compartir se ha cerrado: se abre otra vez'); await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); ok = await pulsar('anadir-a-inicio', anadir, 1500); if (ok) break; }
+    if (!(await m.nativo(hoja, 1500))) { nota('la hoja de compartir se ha cerrado: se abre otra vez'); await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); ok = await pulsar('anadir-a-inicio', anadir, 1500, true); if (ok) break; }
     // Sigue escondida: «Ver más», deslizar la hoja hacia arriba o tocar el dibujo de encima del texto, como haría la persona.
     const mas = await m.nativo(`label IN {'Ver más', 'View More'} AND visible == 1`, 1500);
     const r = mas && await m.rect(mas);
@@ -66,11 +66,11 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
     }
     await espera(2000);
     await foto(`instalar-ver-mas-${i + 1}`);
-    ok = await pulsar('anadir-a-inicio', anadir, 2500);
+    ok = await pulsar('anadir-a-inicio', anadir, 2500, true);
   }
   if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await nuevas())) return false;
   nota('en la hoja de añadir:', (await m.etiquetas('Button|StaticText|TextField|Switch')).filter((x) => !deLaPagina.has(x)).slice(0, 30));
-  await pulsar('anadir', boton(['Añadir', 'Agregar', 'Add']), 5000);
+  prueba('y se añade a la pantalla de inicio', await pulsar('anadir', boton(['Añadir', 'Agregar', 'Add']), 5000, true));
   nota('pasos de verdad:', pasos.join(' → '));
   await espera(1500);
   await foto('pantalla-de-inicio');
