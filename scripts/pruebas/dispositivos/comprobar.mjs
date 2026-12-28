@@ -487,7 +487,8 @@ async function beta1(p, donde, { yaAbierta = false } = {}) {
   prueba(`ya es la ${VERSION}`, await p.ve(new RegExp(`Versión ${VERSION.replaceAll('.', '\\.')}`)));
   await p.aria('Cerrar ajustes');
   await dejarQueSeActualice(p);
-  await hasta(() => p.js(`(async () => { const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); const k = (await caches.keys()).filter((x) => x.startsWith('forja-')); return k.length === 1 && k[0] === sw.match(/CACHE = "([^"]+)"/)[1]; })()`), 40000);
+  const cambiado = await hasta(() => p.js(`(async () => { const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); const k = (await caches.keys()).filter((x) => x.startsWith('forja-')); return k.length === 1 && k[0] === sw.match(/CACHE = "([^"]+)"/)[1]; })()`), 40000);
+  prueba('la copia sin conexión de la beta.1 se cambia por la de la beta.2', cambiado, await p.js('caches.keys()'));
   s.cortar();
   await p.recargar();
   prueba('y funciona sin conexión, con los datos', await p.ve(/Tu coach/, 20000) && (await p.datos()).sesiones.length === antes.sesiones.length);
