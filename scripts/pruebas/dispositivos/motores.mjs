@@ -100,6 +100,9 @@ async function android(salida) {
   const adb = (...a) => orden('adb', a);
   const sh = (...a) => orden('adb', ['shell', ...a]).trim();
   const paquete = 'com.android.chrome';
+  // El emulador va justo de fuerzas: sus avisos de «… no responde» tapan la página y se quedan con los toques.
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
+  sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
   let escala = 1, origen = { x: 0, y: 0 };
   // Protocolo de depuración de Chrome: solo para lo que la página no puede preguntar (criterios de instalación, manifest).
   const cdp = async (metodo, params = {}, que = (t) => t.type === 'page') => {
