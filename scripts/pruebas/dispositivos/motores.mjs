@@ -77,6 +77,8 @@ async function iphone(salida) {
     nativos: (predicado) => buscar('predicate string', predicado),
     rect: async (e) => (await pedir(base, 'GET', `${s}/element/${e}/rect`)).value,
     nombreDe: async (e) => (await pedir(base, 'GET', `${s}/element/${e}/attribute/label`)).value,
+    tipoDe: async (e) => (await pedir(base, 'GET', `${s}/element/${e}/attribute/type`)).value,
+    clicNativo: async (e) => { await post(`/element/${e}/click`); await espera(900); },
     pulsar: async (e) => { const r = await d.rect(e); await d.tocarPantalla(r.x + r.width / 2, r.y + r.height / 2); await espera(900); },
     // Busca y toca lo que cumpla el predicado; si se está moviendo o desaparece mientras tanto, lo vuelve a intentar.
     pulsarNativo: async (predicado, max = 8000) => {
