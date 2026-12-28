@@ -634,9 +634,9 @@ function Forja() {
             await marcarBienvenidaVista();
             setBienvenida(null);
           }}
-          onCerrar={async () => {
-            await marcarBienvenidaVista();
+          onCerrar={() => {
             setBienvenida(null);
+            void marcarBienvenidaVista();
           }}
         />
       ) : null}

@@ -93,6 +93,8 @@
     S.toque = { x: p.clientX, y: p.clientY, bien: !!S.objetivo && (S.objetivo === e.target || S.objetivo.contains(e.target) || e.target.contains(S.objetivo)), que: (e.target.getAttribute && e.target.getAttribute('aria-label')) || (e.target.textContent || '').slice(0, 40) };
   };
   addEventListener('pointerdown', anotarToque, true);
+  // Que el dedo llegue no basta: el botón solo hace algo si el navegador lo da por «clic» y no lo cancela.
+  ['click', 'pointercancel'].forEach(function (x) { addEventListener(x, function () { if (S.toque) S.toque.fin = x; }, true); });
 
   // ---- Buscar y medir ----
   let visible = function (e) { let r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; let c = getComputedStyle(e); return c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity !== 0; };

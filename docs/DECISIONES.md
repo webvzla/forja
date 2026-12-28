@@ -54,7 +54,7 @@ Son correcciones; las fórmulas de calorías, XP y puntos son las mismas.
 Reconstruido a partir del código y de los commits; las conversaciones y la documentación original no están en el repositorio.
 
 - **IA apagada en la beta** (`IA_ACTIVA = false`): tiene coste por uso. La función `ai` está escrita y desactivada.
-- **Los puntos de Arena los calcula la base de datos**, no el móvil: así no se pueden falsear desde el navegador.
+- **Los puntos de Arena los calcula la base de datos**, no el móvil, a partir de los entrenos que manda la app y con topes por día y por hora.
 - **«Cómo ha ido» y «me dolió algo» necesitan permiso** para guardarse en la cuenta y se pueden retirar.
 - **Sin ranking público**: solo te ven los amigos que aceptas.
 - **Funciona entera sin cuenta.**

@@ -38,7 +38,7 @@ const [V1, V2] = [version(vieja.get('version.json')), version(readFileSync(join(
 console.log(`publicada ${V1} (${vieja.size} archivos) → nueva ${V2}`);
 
 // --- El Worker de verdad, con GitHub y KV de mentira ---
-let actual = 'version-publicada', caido = false;
+let actual = 'version-publicada', caido = false, colgado = false;
 const deVerdad = globalThis.fetch;
 globalThis.fetch = async (u, op) => {
   const s = String(u instanceof Request ? u.url : u);
@@ -56,6 +56,7 @@ const guardado = new Map();
 const env = { WEB: { get: async (k) => guardado.get(k) ?? null, put: async (k, v) => void guardado.set(k, v) } };
 const servidor = createServer(async (q, r) => {
   if (caido) return q.socket.destroy();
+  if (colgado) return; // cobertura mala: la petición sale y no contesta nadie
   const x = await worker.fetch(new Request(`http://pruebas.local${q.url}`, { headers: q.headers['if-none-match'] ? { 'if-none-match': q.headers['if-none-match'] } : {} }), env, { waitUntil: () => {} });
   const cab = Object.fromEntries(x.headers); delete cab['strict-transport-security']; // aquí se sirve por http
   r.writeHead(x.status, cab); r.end(Buffer.from(await x.arrayBuffer()));
@@ -97,7 +98,12 @@ await pasar({
     caido = true; servidor.closeAllConnections();
     await d.recargar();
     prueba('sin conexión, la nueva abre igual', await d.ve(/HOY · /i, 10000));
-    caido = false;
+    caido = false; colgado = true;
+    await d.js('window.deAntes = true'); // la página de antes sigue a la vista mientras se espera: no cuenta
+    void d.recargar();
+    const abierta = async () => { for (const t0 = Date.now(); Date.now() - t0 < 10000; await espera(200)) if (await d.js(`!window.deAntes && /HOY · /i.test(document.body?.innerText ?? '')`)) return true; return false; };
+    prueba('con una red que no contesta, abre la copia guardada en pocos segundos', await Promise.race([abierta(), espera(10500).then(() => false)]));
+    colgado = false; servidor.closeAllConnections();
     await d.apuntarComida('Prueba de la nueva');
     await espera(800);
     const conNueva = await d.local();

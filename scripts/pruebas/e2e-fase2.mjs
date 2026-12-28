@@ -41,7 +41,7 @@ async function dispositivo(nombre) {
   const perfil = `${salida}/perfil-${nombre}`;
   const chrome = spawn(CHROME, [...OPCIONES_CHROME, '--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${perfil}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
   let objetivo;
-  for (let i = 0; i < 60 && !objetivo; i++) {
+  for (let i = 0; i < 200 && !objetivo; i++) {
     try { objetivo = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find((t) => t.type === 'page'); } catch { /* aún arrancando */ }
     if (!objetivo) await espera(250);
   }

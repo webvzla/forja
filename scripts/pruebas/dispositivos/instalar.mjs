@@ -48,6 +48,8 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
   const anadir = `label IN {'Añadir a pantalla de inicio', 'Agregar a inicio', 'Añadir a la pantalla de inicio', 'Add to Home Screen'} AND visible == 1`;
   let ok = await pulsar('anadir-a-inicio', anadir, 3000);
   for (let i = 0; i < 4 && !ok; i++) {
+    // Si la hoja se ha cerrado sola, se vuelve a abrir.
+    if (!(await m.nativo(hoja, 1500))) { nota('la hoja de compartir se ha cerrado: se abre otra vez'); await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); ok = await pulsar('anadir-a-inicio', anadir, 1500); if (ok) break; }
     // Sigue escondida: «Ver más» o deslizar la hoja hacia arriba, como haría la persona.
     if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
     ok = await pulsar('anadir-a-inicio', anadir, 2500);
