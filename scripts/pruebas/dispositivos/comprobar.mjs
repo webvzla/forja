@@ -74,7 +74,13 @@ function pagina(s) {
       for (let i = 0; i < 4; i++) {
         await m.tocar(sitio.x + ajuste.x, sitio.y + ajuste.y);
         const q = await hasta(() => s.js('__sonda.toque'), 2500, 100);
-        if (q?.bien) break;
+        if (q?.bien) {
+          // Una persona que ve que no pasa nada vuelve a tocar. Se apunta, por si se repite y es cosa de la app.
+          const fin = await hasta(() => s.js('__sonda.toque?.fin'), 1500, 100).catch(() => 'click');
+          if (fin === 'click' || !tactil) break;
+          nota(`toque ${i + 1} en «${nombre}»: el dedo llegó, pero el navegador no lo dio por clic (${fin ?? 'sin respuesta'})`);
+          continue;
+        }
         if (q && tactil) { ajuste.x += sitio.cx - q.x; ajuste.y += sitio.cy - q.y; }
         nota(`toque ${i + 1} en «${nombre}»: ${q ? `cayó en «${q.que}» (${Math.round(q.x)},${Math.round(q.y)} en vez de ${Math.round(sitio.cx)},${Math.round(sitio.cy)}; desplazado ${Math.round(sitio.cy - sitio.y)})` : 'no llegó'}`);
         sitio = (await s.js(`__sonda.apuntarA(${codigo})`)) ?? sitio;
@@ -117,6 +123,15 @@ function pagina(s) {
     // Las comprobaciones de tamaño de lo que haya ahora en pantalla.
     medir: async (nombre, { conFoto = true } = {}) => {
       const x = await s.js('__sonda.medir()');
+      // iOS a veces sigue diciendo que está donde se le pidió aunque no se haya movido: manda lo que pasa al arrastrar con el dedo.
+      if (x.seMueveDeLado && x.anchoDocumento <= x.ancho && m.arrastrar) {
+        const y = x.alto / 2 + 60;
+        await m.arrastrar(x.ancho * 0.7, y, x.ancho * 0.3, y, 0.3);
+        await espera(1200);
+        const tras = await s.js('Math.round(scrollX)');
+        nota(`${nombre}: decía estar movida ${x.seMueveDeLado} px a un lado; al arrastrar con el dedo, ${tras}`);
+        x.seMueveDeLado = tras;
+      }
       prueba(`${nombre}: nada se sale por los lados ni se desplaza en horizontal`, x.anchoDocumento <= x.ancho + 1 && !x.seMueveDeLado && !x.fuera.length, { ancho: x.ancho, documento: x.anchoDocumento, deLado: x.seMueveDeLado, fuera: x.fuera.slice(0, 6) });
       prueba(`${nombre}: campos de 16 px o más`, !x.campos.length, x.campos);
       prueba(`${nombre}: botones de 44 px o más (${x.cuantos})`, !x.pequenos.length, x.pequenos.slice(0, 12));

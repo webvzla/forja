@@ -86,7 +86,10 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.endsWith('/version.json')) return; // siempre de la red: es el aviso de versión nueva
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).catch(() => caches.match('./')));
+    // Con mala cobertura la petición no falla: se queda colgada. A los 3 segundos se abre la copia guardada, si la hay.
+    const red = fetch(e.request.url, { cache: 'no-cache' });
+    const copia = new Promise((r) => setTimeout(r, 3000)).then(() => caches.match('./')).then((r) => r || red);
+    e.respondWith(Promise.race([red, copia]).catch(() => caches.match('./')));
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
