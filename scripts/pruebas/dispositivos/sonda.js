@@ -132,8 +132,7 @@
     let m = { ancho: ancho, alto: alto, zonas: z, pantalla: [screen.width, screen.height], dpr: devicePixelRatio, escala: v.scale, anchoDocumento: document.documentElement.scrollWidth, desplazado: [scrollX, scrollY], fuera: [], campos: [], pequenos: [], bajoBarra: [], cuantos: 0 };
     // En iPhone `scrollX` devuelve lo pedido hasta que el sistema lo corrige: se mira un instante después.
     scrollTo(60, scrollY);
-    await pausa(250);
-    m.seMueveDeLado = Math.round(scrollX);
+    for (let n = 0; n < 8; n++) { await pausa(250); m.seMueveDeLado = Math.round(scrollX); if (!m.seMueveDeLado) break; }
     scrollTo(0, 0);
     // Con una pantalla o diálogo encima, solo cuenta lo de encima.
     let modales = document.querySelectorAll('[aria-modal=true]');
@@ -168,7 +167,11 @@
     // Si la respuesta se pierde por el camino, el servidor repite la orden: no se ejecuta otra vez, solo se contesta otra vez.
     hechas[id].then(function (r) { return enviar('respuesta/' + id, r); }).catch(function () {}).then(esperar);
   };
+  // Un rato sin preguntar nada. Chrome no busca un service worker nuevo mientras la página no para de pedir cosas, y esta sonda no para.
+  let mudaHasta = 0;
+  S.callar = function (ms) { mudaHasta = Date.now() + ms; };
   function esperar() {
+    if (Date.now() < mudaHasta) return setTimeout(esperar, mudaHasta - Date.now());
     fetch('/__sonda/espera?yo=' + yo + '&instalada=' + (S.instalada ? 1 : 0), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (o) {

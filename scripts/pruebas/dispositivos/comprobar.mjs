@@ -89,6 +89,8 @@ function pagina(s) {
       // El alto de antes de que salga el teclado (si ya estaba, el de la primera vez).
       const alto = await s.js(`/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && __sonda.sinTeclado || (__sonda.sinTeclado = innerHeight)`);
       await p.aria(etiqueta, i);
+      // Chrome ofrece la contraseña guardada encima de la página: «atrás» la quita y se vuelve a tocar el campo.
+      if (cual === 'android' && /Email|Contraseña/.test(etiqueta) && (await m.nativo(/¿Usar contraseña guardada\?|Use saved password\?/, 1500))) { await m.tecla(4); await espera(1000); await p.aria(etiqueta, i); }
       if (tactil) {
         const abierto = await hasta(async () => { const f = await s.js('__sonda.foco()'); return f.visto < alto - 100 || f.innerHeight < alto - 100 ? f : null; }, 15000);
         await espera(500);
@@ -325,6 +327,8 @@ async function copias(p, donde) {
   } else {
     const c = p.s.de('compartir')[n[0]], d = p.s.de('descarga')[n[1]];
     nota('compartir:', c ?? 'no', 'descarga:', d ?? 'no');
+    // Chrome enseña «Archivo descargado» encima de la parte de arriba de la página: se espera a que lo quite.
+    if (cual === 'android' && d) await hasta(async () => !(await m.nativo(/^(Archivo descargado|File downloaded)$/, 800)), 40000, 1500);
     if (cual === 'android') { const hoja = await m.nativo(/forja-20.*json|Compartir|Compartiendo|Sharing/i, 4000); nota('en pantalla:', hoja?.texto ?? 'nada del sistema'); if (!d) { await m.tecla(4); await espera(800); } }
     prueba('«Guardar copia» entrega el archivo (compartir o descargar)', c || d, { c, d });
   }
@@ -414,6 +418,7 @@ async function conexion(p, donde, { siguiente, marca }) {
   s.cortar(false);
   await p.recargar();
   await p.ve(/Tu coach/, 20000);
+  await dejarQueSeActualice(p);
   prueba('al volver la red, una recarga trae la versión nueva', await p.js(marca), await p.js(`[...document.scripts].map((x) => x.src).join(' ')`));
   const cambiada = await hasta(() => p.js(`(async () => { const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); const k = (await caches.keys()).filter((x) => x.startsWith('forja-')); return k.length === 1 && k[0] === sw.match(/CACHE = "([^"]+)"/)[1]; })()`), 40000);
   prueba('el service worker nuevo sustituye al anterior y limpia su caché', cambiada, await p.js('caches.keys()'));
@@ -425,6 +430,9 @@ async function conexion(p, donde, { siguiente, marca }) {
   // Sin red es normal que falle pedir version.json; lo que no puede haber son errores de la app.
   p.sinErrores(`${donde}, sin conexión`);
 }
+
+// Chrome busca el service worker nuevo cuando la página deja de pedir cosas: la sonda se calla un rato, como en el uso normal.
+async function dejarQueSeActualice(p) { await p.js('__sonda.callar(15000)'); await espera(16000); }
 
 // Servidor parado de verdad y navegador cerrado: se abre de cero, como en el gimnasio sin cobertura.
 async function apagadoDelTodo(p, donde) {
@@ -474,6 +482,7 @@ async function beta1(p, donde, { yaAbierta = false } = {}) {
   await p.aria('Ajustes y apariencia');
   prueba(`ya es la ${VERSION}`, await p.ve(new RegExp(`Versión ${VERSION.replaceAll('.', '\\.')}`)));
   await p.aria('Cerrar ajustes');
+  await dejarQueSeActualice(p);
   await hasta(() => p.js(`(async () => { const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); const k = (await caches.keys()).filter((x) => x.startsWith('forja-')); return k.length === 1 && k[0] === sw.match(/CACHE = "([^"]+)"/)[1]; })()`), 40000);
   s.cortar();
   await p.recargar();
@@ -551,6 +560,7 @@ async function opinion(p, id) {
     const fotos = await m.nativos(`type == 'XCUIElementTypeImage' AND (label BEGINSWITH 'Foto' OR label BEGINSWITH 'Photo' OR identifier == 'PXGGridLayout-Info')`).catch(() => []);
     nota('fotos en la fototeca:', fotos.length);
     if (fotos.length) await m.pulsar(fotos.at(-1));
+    else { const z = await m.tamano(); await m.tocarPantalla(z.width * 0.17, z.height * 0.58); await espera(1000); } // iOS 27 no nombra las fotos: se toca la rejilla
     const vale = await m.nativo(`label IN {'Añadir', 'Add', 'Listo', 'Done', 'OK', 'Aceptar', 'Seleccionar', 'Choose', 'Elegir'} AND type == 'XCUIElementTypeButton'`, 3000);
     if (vale) await m.pulsar(vale);
     elegida = await hasta(() => p.s.de('archivo').at(-1)?.[0], 15000);
@@ -589,8 +599,9 @@ const B = 'window.__compilacion === "B"';
 let normal;
 await parte('uso', async () => { normal = await abrirWeb(5201, 'beta2'); await normal.calibrar(); await normal.abrir(); await uso(normal, 'Navegador'); });
 await parte('conexion', async () => {
-  if (!normal) {
-    normal = await abrirWeb(5201, 'beta2');
+  // Si la parte anterior se cortó, se empieza de cero.
+  if (!normal || !(await normal.js(`!!document.querySelector('[role=tab]')`).catch(() => false))) {
+    normal ??= await abrirWeb(5201, 'beta2');
     await normal.sembrar();
     await normal.calibrar();
     await normal.abrir();
