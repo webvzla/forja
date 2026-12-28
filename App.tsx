@@ -225,7 +225,8 @@ function Forja() {
       if (ev === 'PASSWORD_RECOVERY') setPantallaCuenta('nueva');
     });
     if (Platform.OS === 'web' && !__DEV__ && !DEMO) {
-      navigator.serviceWorker?.register('sw.js').catch(() => {});
+      // `update`: si no se pide, Chrome espera a que la página lleve un rato sin usar la red para mirar si hay una copia nueva de la app.
+      navigator.serviceWorker?.register('sw.js').then((r) => r.update()).catch(() => {});
       navigator.storage?.persist?.().catch(() => {});
     }
     return () => sub?.data.subscription.unsubscribe();
