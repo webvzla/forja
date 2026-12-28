@@ -208,6 +208,7 @@ jobs:
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
           adb shell getprop persist.sys.locale
           adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put global heads_up_notifications_enabled 0 # los avisos emergentes tapan la parte de arriba
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
           adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run --disable-features=Translate" > /data/local/tmp/chrome-command-line'
           adb shell am set-debug-app --persistent com.android.chrome

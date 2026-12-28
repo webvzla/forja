@@ -92,17 +92,21 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
 
 export async function instalarAndroid({ m, prueba, nota, foto, sinComprobar, espera, hasta }, p, nueva) {
   console.log('\nInstalar en Android');
+  // Con el plan ya creado: la tarjeta «Instala Forja» sale en Coach.
+  await nueva.sembrar();
+  await nueva.calibrar();
   await nueva.abrir();
-  await nueva.ve(/Crea tu plan/, 60000);
+  await nueva.ve(/Tu coach/, 60000);
   await hasta(() => nueva.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 30000);
   const { errors, url } = await m.cdp('Page.getAppManifest', {}, (t) => t.url.startsWith(nueva.url));
   prueba('Chrome entiende el manifest sin avisos', !errors.length && /manifest/.test(url), errors);
   const fallos = (await m.cdp('Page.getInstallabilityErrors', {}, (t) => t.url.startsWith(nueva.url))).installabilityErrors;
   prueba('cumple los criterios de instalación de Chrome', fallos.length === 0, fallos);
   if (await nueva.hay('Entendido')) await nueva.clic('Entendido');
-  const ofrece = await hasta(() => nueva.js('!!window.__instalar'), 60000);
+  let ofrece = await hasta(() => nueva.js('!!window.__instalar'), 35000);
+  if (!ofrece) { await nueva.recargar(); ofrece = await hasta(() => nueva.js('!!window.__instalar'), 35000); if (ofrece) nota('la oferta de Chrome llega a la segunda visita'); }
   prueba('Chrome avisa a la app de que se puede instalar', ofrece);
-  if (ofrece && prueba('y la app enseña su botón «Instalar Forja»', await nueva.hay('Instalar Forja'))) {
+  if (ofrece && prueba('y la app enseña su botón «Instalar Forja»', await nueva.ve(/Instalar Forja/, 5000))) {
     await nueva.clic('Instalar Forja');
     await espera(2500);
     await foto('instalar-dialogo');
@@ -111,21 +115,24 @@ export async function instalarAndroid({ m, prueba, nota, foto, sinComprobar, esp
     if (prueba('el botón abre el diálogo de instalación de Android', si)) { await m.tecla(4); await espera(1000); }
   }
   // Desde el menú de Chrome, con la beta.1: es la que tiene instalada la gente.
+  await p.calibrar();
   await p.abrir();
   await p.ve(/Crea tu plan/, 60000);
+  if (await p.hay('Entendido')) await p.clic('Entendido');
   await hasta(() => p.js(`navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`), 30000);
-  const menu = await m.nativo(/^(Personaliza y controla Google Chrome|Customize and control Google Chrome|Más opciones|More options)/, 8000);
+  const deLaPagina = new Set(await m.etiquetas());
+  const menu = await m.nativo(/opciones|options|Personaliza y controla|Customize and control/i, 8000);
   if (menu) await m.pulsar(menu);
   await espera(1500);
   await foto('menu-de-chrome');
-  nota('menú de Chrome:', (await m.etiquetas()).slice(0, 40));
+  nota('menú de Chrome:', (await m.etiquetas()).filter((x) => !deLaPagina.has(x)).slice(0, 40), 'se abre con:', menu?.texto ?? 'no lo encuentro');
   const anadir = await m.nativo(/^(Instalar aplicación|Instalar app|Install app|Añadir a pantalla de inicio|Añadir a la pantalla de inicio|Add to Home screen)/i, 6000);
   if (!prueba('el menú de Chrome ofrece instalarla', anadir)) return false;
   nota('se llama:', anadir.texto);
   await m.pulsar(anadir);
   await espera(2500);
   await foto('instalar-menu');
-  nota('después:', (await m.etiquetas()).slice(0, 25));
+  nota('después:', (await m.etiquetas()).filter((x) => !deLaPagina.has(x)).slice(0, 25));
   for (let i = 0; i < 3; i++) { const b = await m.nativo(/^(Instalar|Install|Añadir|Add|Añadir automáticamente|Añadir a la pantalla de inicio|Add to home screen|Agregar)$/i, 5000); if (!b) break; nota('pulso:', b.texto); await m.pulsar(b); await espera(3000); await foto(`instalar-paso-${i + 1}`); }
   await espera(8000);
   await m.inicio();

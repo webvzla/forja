@@ -102,6 +102,7 @@ function pagina(s) {
       await s.js('document.activeElement.select && document.activeElement.select()');
       await m.teclear(valor);
       const quedo = await hasta(async () => (await s.js('document.activeElement.value')) === valor, 3000);
+      if (!quedo) await foto(`no-llega-${etiqueta.toLowerCase().replace(/[^a-z]+/g, '-')}`);
       if (comprobar || !quedo) prueba(`${comprobar || 'campo'}: lo escrito en «${etiqueta}» llega entero`, quedo, await s.js('document.activeElement.value'));
     },
     cerrarTeclado: async (comprobar = '') => {
