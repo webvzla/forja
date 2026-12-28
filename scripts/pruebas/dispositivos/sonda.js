@@ -151,7 +151,10 @@
   // Dónde está el campo con el foco respecto a lo que se ve de verdad (sin lo que tapa el teclado).
   S.foco = function () {
     let e = document.activeElement, v = visualViewport, r = e && e.getBoundingClientRect();
-    return { campo: e && e.getAttribute('aria-label'), arriba: r && Math.round(r.top - v.offsetTop), abajo: r && Math.round(r.bottom - v.offsetTop), visto: Math.round(v.height), innerHeight: innerHeight, escala: v.scale, desplazado: [Math.round(scrollX), Math.round(scrollY), Math.round(v.offsetTop)] };
+    // Lo que queda a la vista después de los recortes de sus contenedores (la barra del descanso, la de pestañas…) y del teclado.
+    let a = Math.max(r.top, v.offsetTop), b = Math.min(r.bottom, v.offsetTop + v.height);
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { let q = p.getBoundingClientRect(); a = Math.max(a, q.top); b = Math.min(b, q.bottom); }
+    return { seVe: r.height ? Math.max(0, Math.round((b - a) / r.height * 100) / 100) : 0, campo: e && e.getAttribute('aria-label'), arriba: r && Math.round(r.top - v.offsetTop), abajo: r && Math.round(r.bottom - v.offsetTop), visto: Math.round(v.height), innerHeight: innerHeight, escala: v.scale, desplazado: [Math.round(scrollX), Math.round(scrollY), Math.round(v.offsetTop)] };
   };
 
   // ---- Preguntas de la prueba ----

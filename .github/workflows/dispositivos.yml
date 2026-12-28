@@ -169,8 +169,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: '36.1', imagen: google_apis_playstore, modelo: pixel_7 }
-          - { api: '33', imagen: google_apis_playstore, modelo: pixel_5 }
+          - { api: '36.1', imagen: google_apis, modelo: pixel_7 }
+          - { api: '33', imagen: google_apis, modelo: pixel_5 }
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -202,11 +202,13 @@ jobs:
           mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"; adb start-server # si la clave no existe antes, el emulador no la autoriza
           nohup emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulador.log" 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulador.log"; exit 1; }
+          # En español: con el teléfono en inglés, Chrome ofrece traducir la página y su barra tapa la de FORJA.
+          adb root; adb wait-for-device; adb shell setprop persist.sys.locale es-ES; adb reboot; sleep 10
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+          adb shell getprop persist.sys.locale
           adb shell settings put secure show_ime_with_hard_keyboard 1
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-          adb shell cmd locale set-device-locale es-ES || true
-          adb shell settings put system system_locales es-ES
-          adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+          adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run --disable-features=Translate" > /data/local/tmp/chrome-command-line'
           adb shell am set-debug-app --persistent com.android.chrome
           adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
           adb shell getprop ro.build.fingerprint

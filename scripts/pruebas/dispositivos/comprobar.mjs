@@ -86,15 +86,16 @@ function pagina(s) {
     hay: (texto, aria = false) => s.js(`!!__sonda.buscar(${t(texto)}, 0, ${aria})`),
     // Toca el campo, espera al teclado, comprueba que no lo tapa ni amplía la página, y escribe.
     escribir: async (etiqueta, valor, { comprobar = '', i = 0 } = {}) => {
+      // El alto de antes de que salga el teclado (si ya estaba, el de la primera vez).
+      const alto = await s.js(`/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && __sonda.sinTeclado || (__sonda.sinTeclado = innerHeight)`);
       await p.aria(etiqueta, i);
-      const alto = await s.js('innerHeight');
       if (tactil) {
         const abierto = await hasta(async () => { const f = await s.js('__sonda.foco()'); return f.visto < alto - 100 || f.innerHeight < alto - 100 ? f : null; }, 5000);
         await espera(500);
         const f = await s.js('__sonda.foco()');
         if (comprobar) {
           prueba(`${comprobar}: al tocar «${etiqueta}» sale el teclado y no hay zoom`, abierto && f.campo === etiqueta && Math.abs(f.escala - 1) < 0.01, f);
-          prueba(`${comprobar}: el teclado no tapa el campo «${etiqueta}»`, f.arriba >= 0 && f.abajo <= f.visto + 1, f);
+          prueba(`${comprobar}: con el teclado, el campo «${etiqueta}» se ve entero`, f.arriba >= 0 && f.abajo <= f.visto + 1 && f.seVe > 0.97, f);
           await foto(`teclado-${comprobar.toLowerCase().replaceAll(' ', '-')}`);
         }
       }
@@ -323,8 +324,8 @@ async function copias(p, donde) {
     await foto('selector-de-archivos');
     const quien = await m.enPrimerPlano();
     prueba('«Restaurar copia» abre el selector de Android', !/ChromeTabbedActivity|com\.google\.android\.apps\.chrome\.Main/.test(quien) || await m.nativo(/Archivos|Files|Recientes|Recent|Descargas|Cámara|Camera/i, 3000), quien);
-    await m.tecla(4);
-    await espera(1000);
+    // El permiso de la cámara y luego el explorador de archivos: «atrás» hasta volver a la página.
+    for (let i = 0; i < 4 && (i === 0 || !/ChromeTabbedActivity|chrome\.Main/.test(await m.enPrimerPlano())); i++) { await m.tecla(4); await espera(1200); }
   }
   await p.js('__sonda.sinSelector = true');
   await p.clic('Restaurar copia');

@@ -78,7 +78,7 @@ export async function instalarAndroid({ m, prueba, nota, foto, sinComprobar, esp
   const fallos = (await m.cdp('Page.getInstallabilityErrors', {}, (t) => t.url.startsWith(nueva.url))).installabilityErrors;
   prueba('cumple los criterios de instalación de Chrome', fallos.length === 0, fallos);
   if (await nueva.hay('Entendido')) await nueva.clic('Entendido');
-  const ofrece = await hasta(() => nueva.js('!!window.__instalar'), 10000);
+  const ofrece = await hasta(() => nueva.js('!!window.__instalar'), 60000);
   prueba('Chrome avisa a la app de que se puede instalar', ofrece);
   if (ofrece && prueba('y la app enseña su botón «Instalar Forja»', await nueva.hay('Instalar Forja'))) {
     await nueva.clic('Instalar Forja');
@@ -109,9 +109,12 @@ export async function instalarAndroid({ m, prueba, nota, foto, sinComprobar, esp
   await m.inicio();
   await espera(1500);
   await foto('pantalla-de-inicio');
-  const icono = await m.nativo(new RegExp(`^${NOMBRE}`), 10000);
+  // El icono nuevo puede quedar en otra página de la pantalla de inicio.
+  const buscarIcono = async () => { for (let i = 0; i < 4; i++) { const e = await m.nativo(new RegExp(`^${NOMBRE}`), 4000); const z = await m.tamano(); if (e && e.x > 0 && e.x < z.width) return e; await m.arrastrar(z.width * 0.85, z.height * 0.45, z.width * 0.15, z.height * 0.45, 0.15); await espera(1200); } return null; };
+  const icono = await buscarIcono();
+  await foto('icono-en-inicio');
   if (!icono) { sinComprobar('app instalada en Android', 'el emulador no ha dejado el icono en la pantalla de inicio'); return false; }
-  m.volver = async () => { await m.inicio(); const e = await m.nativo(new RegExp(`^${NOMBRE}`), 10000); if (!e) throw new Error('no encuentro el icono'); await m.pulsar(e); await espera(1500); };
+  m.volver = async () => { await m.inicio(); const e = await buscarIcono(); if (!e) throw new Error('no encuentro el icono'); await m.pulsar(e); await espera(1500); };
   m.reabrir = () => m.volver();
   p.s.escucharA((x) => x.instalada);
   const abre = await p.s.nueva(() => m.volver(), 25000).then(() => true, () => false);
