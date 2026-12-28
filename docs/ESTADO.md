@@ -45,6 +45,18 @@ Pasadas el 2026-12-28 sobre este código, todas sin fallos:
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.
 
+### En navegadores y móviles de verdad
+
+El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari de Mac y Chrome en emuladores de Android. Toca la pantalla, escribe con el teclado del sistema e instala la app. Se lanza al subir la rama `pruebas-dispositivos` (en el mensaje del commit, `[solo iphone]`, `[solo android]`, `[solo safari]` y `[partes uso,cuenta]` limitan la pasada). A veces GitHub no tiene Macs libres y cancela los trabajos a los 15 minutos: se relanzan.
+
+| Dispositivo | Última pasada (2026-12-28) | Falta |
+|---|---|---|
+| Android 16, Chrome 134 | 205 bien, 2 mal | Los dos eran la copia sin conexión, que no se renovaba. Corregido después |
+| Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo, y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
+| iPhone 18 Pro, iOS 27 | 92 bien, 6 mal | El simulador se colgó a mitad: repetir |
+| iPhone SE (iOS 18) e iPhone 17 (iOS 26) | Pasada anterior, con código sin unir | Repetir con el código actual |
+| Safari de Mac | 158 bien, 3 mal | Leer un ticket y reducir una foto JPEG: en estudio |
+
 Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido dos veces):
 
 | | beta.1 | beta.2 |
@@ -57,7 +69,8 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 
 ## Espera al titular
 
-- [ ] Probar la beta.2 en un iPhone con Safari y con la app instalada en la pantalla de inicio. Aquí solo se ha probado en Chromium.
+- [ ] Preparar `forja-dev` con el SQL que se le ha entregado y pasar su clave publicable, para que pruebas.forjagym.app tenga cuentas y sincronización.
+- [ ] Probar la beta.2 en su iPhone, en https://pruebas.forjagym.app: con Safari y con la app instalada en la pantalla de inicio.
 - [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Leer los cambios en Privacidad (versión 3 de los textos): qué pasa con las capturas al borrar la cuenta y con las copias de un dispositivo compartido.
 - [ ] Desplegar la función `avisar-opinion` actualizada: primero en `forja-dev` (enviar una opinión y ver que llega el aviso) y después en producción.
@@ -91,3 +104,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-26** · Revisión final de entreno, rutinas y progreso; el borrador de una rutina se olvida al cerrar sesión; validación completa.
 - **2026-12-27** · Precisión de los cálculos: prueba nueva con las fórmulas y fuentes publicadas (`precision.test.mjs`) y dos correcciones, en la racha con varios dispositivos y en los ejercicios estancados.
 - **2026-12-27** · Revisión de seguridad: cuenta, copias, política de contenido, dependencias y `avisar-opinion`. Batería de navegador nueva: `cuenta`. `main` no se ha tocado.
+- **2026-12-28** · Se une el trabajo de cálculos, seguridad y dispositivos. Arreglos al revisarlo: la captura de una opinión que se cierra a medio enviar, la copia sin conexión que Chrome tardaba en renovar, y los pasos para instalar en iOS 26 y 27. Las pruebas de adaptación ya no dependen del día de la semana. Prueba nueva: `entorno`, una cuenta en dos dispositivos. pruebas.forjagym.app sirve esta versión, aún sin base de datos.
