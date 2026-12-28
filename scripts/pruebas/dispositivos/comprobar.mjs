@@ -380,8 +380,12 @@ async function academia(p, donde) {
   const fin = await hasta(async () => { const x = await p.texto(); return /No pude leer el ticket|No reconocí ningún/.test(x) ? 'mal' : !/Preparando el lector|Leyendo el ticket/.test(x) ? 'bien' : null; }, 150000, 1000);
   const quedo = await p.texto();
   await foto('ticket');
-  if (/No pude leer el ticket/.test(quedo) && !(await p.js(`fetch('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/package.json').then((r) => r.ok, () => false)`))) { sinInternet = true; sinComprobar('leer un ticket', 'aquí no hay salida a internet'); }
-  else prueba('se lee la foto de un ticket (Tesseract, dentro del dispositivo)', fin === 'bien' && /pollo/i.test(quedo) && /arroz/i.test(quedo), quedo.slice(0, 500));
+  if (/No pude leer el ticket/.test(quedo) && !(await p.js(`fetch('https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/package.json').then((r) => r.ok, () => false)`))) { sinInternet = true; sinComprobar('leer un ticket', 'aquí no hay salida a internet'); }
+  else {
+    const bien = prueba('se lee la foto de un ticket (Tesseract, dentro del dispositivo)', fin === 'bien' && /pollo/i.test(quedo) && /arroz/i.test(quedo), quedo.slice(0, 500));
+    // La app no enseña el motivo técnico: se repite aquí la carga del lector para saber en qué paso falla.
+    if (!bien) nota('el lector dice:', await p.js(`(async () => { const pasos = []; try { if (!window.Tesseract) return 'no se ha cargado tesseract.min.js'; const w = await Promise.race([Tesseract.createWorker('spa', 1, { logger: (m) => { if (pasos.at(-1) !== m.status) pasos.push(m.status); }, errorHandler: (e) => pasos.push('error: ' + (e?.message ?? e)) }), new Promise((_, mal) => setTimeout(() => mal(new Error('40 s sin terminar')), 40000))]); await w.terminate(); return ['carga bien', ...pasos]; } catch (e) { return [...pasos, String(e?.message ?? e)]; } })()`));
+  }
   await p.js('__sonda.sinSelector = false');
 }
 

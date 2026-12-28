@@ -223,7 +223,7 @@ export async function limpiarImagen(entrada: Blob): Promise<ImagenLimpia> {
     // Se prueba primero con el mismo formato (una captura PNG se queda PNG); si pesa demasiado, JPEG con menos calidad y más pequeña.
     const preferido = (TIPOS_ADJUNTO as readonly string[]).includes(entrada.type) ? entrada.type : 'image/jpeg';
     const intentos: [string, number | undefined][] = preferido === 'image/png' ? [['image/png', undefined], ['image/jpeg', 0.88], ['image/jpeg', 0.75], ['image/jpeg', 0.6]]
-      : preferido === 'image/webp' ? [['image/webp', 0.9], ['image/webp', 0.75], ['image/jpeg', 0.75]] : [['image/jpeg', 0.9], ['image/jpeg', 0.8], ['image/jpeg', 0.65]];
+      : preferido === 'image/webp' ? [['image/webp', 0.9], ['image/webp', 0.75], ['image/jpeg', 0.75], ['image/png', undefined]] : [['image/jpeg', 0.9], ['image/jpeg', 0.8], ['image/jpeg', 0.65], ['image/png', undefined]]; // PNG al final: hay Safari que no consigue escribir un JPEG
     for (let paso = 0; paso < 5; paso++) {
       const ancho = Math.max(1, Math.round(original.ancho * escala));
       const alto = Math.max(1, Math.round(original.alto * escala));
