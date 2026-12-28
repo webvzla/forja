@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AppsuC5u9LixePYEzNijr3PgTt5BJByFtSlYz3cTbuQ=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/ https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AppsuC5u9LixePYEzNijr3PgTt5BJByFtSlYz3cTbuQ=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/ https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0E0F13" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -17,6 +17,9 @@
       html, body { height: 100%; margin: 0; background: #0E0F13; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
+      input, textarea { scroll-margin: 12px; } /* al ponerlos a la vista (src/web.ts), que no queden pegados al borde */
+      /* Al dejar el dedo un momento sobre un botón, iPhone seleccionaba su texto y el toque se perdía. */
+      [role=button], [role=tab], [role=radio], [role=checkbox], [role=switch], button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       /* Portada mientras se descarga la app: React la sustituye en cuanto está lista. */
       .portada { margin: auto; padding: 24px; text-align: center; font: 600 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #A4A9B6; }
       .portada img { display: block; margin: 0 auto 18px; border-radius: 22px; }
@@ -57,6 +60,6 @@
   <body>
     <div id="root"><div class="portada" id="portada" role="status"><img src="icon-192.png" width="96" height="96" alt="" /><i></i><span style="position:absolute;opacity:0">Cargando FORJA…</span></div></div>
     <noscript><p style="color:#F5F5F2;font:16px system-ui;padding:24px">FORJA necesita JavaScript para funcionar. Actívalo en tu navegador y vuelve a cargar.</p></noscript>
-  <script src="/_expo/static/js/web/index-8d191772fec60cc8d772c67c42ea84f1.js" defer></script>
+  <script src="/_expo/static/js/web/index-ad3fc761eee4ff68c02c8de746d70a2b.js" defer></script>
 </body>
 </html>
