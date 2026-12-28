@@ -24,6 +24,7 @@ async function medidas({ nota, foto, espera }, p) {
 
 export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, soloMedir }, p) {
   console.log('\nInstalar en el iPhone');
+  await p.calibrar();
   await p.abrir();
   await p.ve(/Crea tu plan/, 60000);
   if (await p.hay('Entendido')) await p.clic('Entendido');
@@ -50,8 +51,21 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
   for (let i = 0; i < 4 && !ok; i++) {
     // Si la hoja se ha cerrado sola, se vuelve a abrir.
     if (!(await m.nativo(hoja, 1500))) { nota('la hoja de compartir se ha cerrado: se abre otra vez'); await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); ok = await pulsar('anadir-a-inicio', anadir, 1500); if (ok) break; }
-    // Sigue escondida: «Ver más» o deslizar la hoja hacia arriba, como haría la persona.
-    if (!(await pulsar('ver-mas', `label IN {'Ver más', 'View More'} AND visible == 1`, 1500))) { const z = await m.tamano(); await m.arrastrar(z.width / 2, z.height * 0.8, z.width / 2, z.height * 0.25, 0.3); await espera(1200); await foto('instalar-deslizar'); pasos.push('(deslizar)'); }
+    // Sigue escondida: «Ver más», deslizar la hoja hacia arriba o tocar el dibujo de encima del texto, como haría la persona.
+    const mas = await m.nativo(`label IN {'Ver más', 'View More'} AND visible == 1`, 1500);
+    const r = mas && await m.rect(mas);
+    if (r) nota('«Ver más»:', await m.tipoDe(mas), r);
+    if (r && i !== 1) {
+      if (i === 0) await m.clicNativo(mas); else await m.tocarPantalla(r.x + r.width / 2, r.y - 20);
+      pasos.push('Ver más');
+    } else {
+      const z = await m.tamano();
+      const y = r ? r.y - 100 : z.height * 0.8;
+      await m.arrastrar(z.width / 2, y, z.width / 2, z.height * 0.15, 0.3);
+      pasos.push('(deslizar)');
+    }
+    await espera(2000);
+    await foto(`instalar-ver-mas-${i + 1}`);
     ok = await pulsar('anadir-a-inicio', anadir, 2500);
   }
   if (!prueba('Safari ofrece «Añadir a pantalla de inicio»', ok, await nuevas())) return false;

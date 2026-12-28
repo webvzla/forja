@@ -51,11 +51,12 @@ El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari 
 
 | Dispositivo | Última pasada (2026-12-28) | Falta |
 |---|---|---|
-| Android 16, Chrome 134 | 205 bien, 2 mal | Los dos eran la copia sin conexión, que no se renovaba. Corregido después |
-| Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo, y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
+| Android 16, Chrome 134 | 205 bien, 2 mal | Los dos eran la copia sin conexión, que no se renovaba. Corregido y repetido: pasa |
+| Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo (corregido, pasa), y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
 | iPhone 18 Pro, iOS 27 | 92 bien, 6 mal | El simulador se colgó a mitad: repetir |
-| iPhone SE (iOS 18) e iPhone 17 (iOS 26) | Pasada anterior, con código sin unir | Repetir con el código actual |
-| Safari de Mac | 158 bien, 3 mal | Leer un ticket y reducir una foto JPEG: en estudio |
+| iPhone SE, iOS 18 | 258 bien, 11 mal | Instalada queda una franja vacía de 20 px abajo: se está midiendo el arreglo. Los demás salen de un solo toque perdido en Safari, que dejó abierta la bienvenida; instalada, todo pasa |
+| iPhone 17, iOS 26 | 197 bien, 4 mal | Repetir la instalación y la recarga sin conexión: se cortaron a medias. Lo de «se desplaza en horizontal» parece la medida, no la app |
+| Safari de Mac | 158 bien, 3 mal | Leer un ticket (en iPhone y Android sí funciona) y reducir una foto JPEG (ahora prueba con PNG): repetir |
 
 Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido dos veces):
 
@@ -105,3 +106,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-27** · Precisión de los cálculos: prueba nueva con las fórmulas y fuentes publicadas (`precision.test.mjs`) y dos correcciones, en la racha con varios dispositivos y en los ejercicios estancados.
 - **2026-12-27** · Revisión de seguridad: cuenta, copias, política de contenido, dependencias y `avisar-opinion`. Batería de navegador nueva: `cuenta`. `main` no se ha tocado.
 - **2026-12-28** · Se une el trabajo de cálculos, seguridad y dispositivos. Arreglos al revisarlo: la captura de una opinión que se cierra a medio enviar, la copia sin conexión que Chrome tardaba en renovar, y los pasos para instalar en iOS 26 y 27. Las pruebas de adaptación ya no dependen del día de la semana. Prueba nueva: `entorno`, una cuenta en dos dispositivos. pruebas.forjagym.app sirve esta versión, aún sin base de datos.
+- **2026-12-28** · Con una red que no contesta, la app instalada se quedaba en blanco; ahora abre la copia guardada a los 3 segundos (`scripts/pwa.mjs`, comprobado en `pruebas:actualizacion`).
