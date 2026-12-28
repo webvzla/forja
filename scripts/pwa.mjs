@@ -36,12 +36,16 @@ const html = readFileSync(portada, 'utf8').replace(/ *<meta http-equiv="Content-
 const js = lista(join(dist, '_expo')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
 const nube = [...new Set(js.match(/https:\/\/[a-z0-9]{20}\.supabase\.co|http:\/\/127\.0\.0\.1:\d+/g) ?? [])];
 const huellas = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+// Lector de tickets (src/web.ts): de jsDelivr solo se admite lo que pide esa versión de la librería.
+const CDN = 'https://cdn.jsdelivr.net/npm/';
+if (js.includes(CDN) && !js.includes(`${CDN}tesseract.js@5.1.1/`)) throw new Error('Ha cambiado la versión del lector de tickets: revisa aquí qué archivos pide.');
+const lector = ['tesseract.js@5.1.1/dist/tesseract.min.js', 'tesseract.js@v5.1.1/dist/worker.min.js', 'tesseract.js-core@v5.1.1/'].map((x) => CDN + x);
 const csp = {
   'default-src': ["'self'"],
-  'script-src': ["'self'", ...huellas, "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net/npm/', 'https://challenges.cloudflare.com'],
+  'script-src': ["'self'", ...huellas, "'wasm-unsafe-eval'", ...lector, 'https://challenges.cloudflare.com'],
   'style-src': ["'self'", "'unsafe-inline'"], // react-native-web escribe sus estilos en la página
   'img-src': ["'self'", 'data:', 'blob:'],
-  'connect-src': ["'self'", 'data:', 'blob:', 'https://cdn.jsdelivr.net/npm/', ...nube],
+  'connect-src': ["'self'", 'data:', 'blob:', `${CDN}@tesseract.js-data/spa/`, ...nube],
   'worker-src': ["'self'", 'blob:'],
   'frame-src': ['https://challenges.cloudflare.com'],
   'object-src': ["'none'"],

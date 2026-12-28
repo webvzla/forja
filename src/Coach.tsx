@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { elegirArchivo, exportarCopia } from './web';
 import { ChatCoach } from './IA';
-import { iaActiva, type EstadoNube } from './nube';
+import { iaActiva, type Borrado, type EstadoNube } from './nube';
 import { EnlacePrivacidad } from './Privacidad';
 import { Instalar } from './Instalar';
 import { Hoy } from './Hoy';
@@ -14,7 +14,7 @@ import { useAtras } from './atras';
 import { EDAD_MINIMA } from './legal';
 import { Ajustes } from './Ajustes';
 import { EtiquetaBeta } from './Beta';
-import { Datos, Enfasis, Equipo, Nivel, Objetivo, Perfil, Rutina, aNumero, esCopiaValida, formatoNum, zonas } from './datos';
+import { Datos, Enfasis, Equipo, Nivel, Objetivo, Perfil, Rutina, aNumero, COPIA_MAX_BYTES, leerCopia, formatoNum, zonas } from './datos';
 import { NOMBRE_DIA, ajustarPlan, diaHoy, inicioSemana, nutricion, revisar, TEXTO_OBJETIVO, adaptarRutina, incompatibles, objetivos, textoObjetivo } from './reglas';
 import { Grafica } from './Progreso';
 import { TarjetaAtleta } from './Atleta';
@@ -236,12 +236,13 @@ export function Coach(p: {
   onDescarga: (hasta: number | null) => void;
   onMedida: (zona: string, cm: number) => void;
   onActualizar: (f: (d: Datos) => Datos) => void;
-  cuenta?: { email: string | null; estado: EstadoNube; saliendo: boolean; onEntrar: () => void; onSalir: () => void; onBorrar: () => Promise<boolean> } | null;
+  cuenta?: { uid: string | null; email: string | null; estado: EstadoNube; saliendo: boolean; onEntrar: () => void; onSalir: () => void; onBorrar: (conCapturas: boolean) => Promise<Borrado> } | null;
 }) {
   const [copia, setCopia] = useState<Datos | null>(null);
   const [sinGym, setSinGym] = useState(false);
   const [ajustes, setAjustes] = useState(false);
   const [borrar, setBorrar] = useState<'no' | 'preguntar' | 'borrando' | 'error'>('no');
+  const [capturas, setCapturas] = useState(0); // las que no se han podido borrar con la cuenta
   const [errorCopia, setErrorCopia] = useState('');
   const [zona, setZona] = useState('Cintura');
   const [medida, setMedida] = useState('');
@@ -440,7 +441,7 @@ export function Coach(p: {
                   {p.cuenta.estado === 'guardado' ? '✓ Datos guardados en la nube' : p.cuenta.estado === 'guardando' ? 'Guardando…' : p.cuenta.estado === 'version-antigua' ? 'Tu cuenta tiene datos de una versión más nueva de FORJA. Recarga la página para actualizar: hasta entonces no se sincroniza.' : 'Sin conexión: se guarda en el móvil y se sube al volver'}
                 </Text>
                 <Pildora chica tipo="neutro" texto={p.cuenta.saliendo ? 'Guardando y cerrando…' : 'Cerrar sesión'} deshabilitado={p.cuenta.saliendo} onPress={p.cuenta.onSalir} />
-                <Pildora chica tipo="peligro" texto="Borrar mi cuenta" onPress={() => setBorrar('preguntar')} />
+                <Pildora chica tipo="peligro" texto="Borrar mi cuenta" onPress={() => { setCapturas(0); setBorrar('preguntar'); }} />
                 {borrar === 'error' ? <Text style={{ color: c.rojo, fontSize: tam(15) }}>No se pudo borrar. Revisa tu conexión e inténtalo de nuevo.</Text> : null}
               </>
             ) : (
@@ -468,14 +469,11 @@ export function Coach(p: {
                 setErrorCopia('');
                 const f = await elegirArchivo('*/*');
                 if (!f) return;
-                try {
-                  const x = JSON.parse(await f.text());
-                  if (!esCopiaValida(x)) throw new Error('no válida');
-                  if (esquemaMasNuevo(x)) return setErrorCopia('Esa copia es de una versión más nueva de FORJA. Recarga la página para actualizar y vuelve a intentarlo.');
-                  setCopia(x);
-                } catch {
-                  setErrorCopia('Ese archivo no es una copia de Forja.');
-                }
+                if (f.size > COPIA_MAX_BYTES) return setErrorCopia('Ese archivo es demasiado grande para ser una copia de FORJA.');
+                const x = leerCopia(await f.text().catch(() => ''));
+                if (!x) return setErrorCopia('Ese archivo no es una copia de Forja.');
+                if (esquemaMasNuevo(x)) return setErrorCopia('Esa copia es de una versión más nueva de FORJA. Recarga la página para actualizar y vuelve a intentarlo.');
+                setCopia(x);
               }}
             />
             {errorCopia ? <Text style={{ color: c.rojo, fontSize: tam(15) }}>{errorCopia}</Text> : null}
@@ -491,6 +489,7 @@ export function Coach(p: {
           onApariencia={(apariencia) => p.onActualizar((x) => ({ ...x, ajustes: { ...x.ajustes, apariencia } }))}
           onRestaurar={p.onRestaurar}
           conCuenta={!!p.cuenta?.email}
+          uid={p.cuenta?.uid ?? null}
           onDatos={p.onActualizar}
         />
       ) : null}
@@ -515,15 +514,19 @@ export function Coach(p: {
 
       {borrar === 'preguntar' || borrar === 'borrando' ? (
         <Dialogo
-          titulo="¿Borrar tu cuenta?"
-          mensaje="Se borran tu cuenta, tus datos sincronizados, tu Arena y el texto de tus opiniones, y se vacían los datos de la app en este dispositivo. NO se borran solas las capturas que enviaste ni el nombre de los retos que creaste: para las capturas, escríbenos antes (ver Privacidad). No se puede deshacer; si quieres conservar tus datos, guarda antes una copia."
-          si={borrar === 'borrando' ? 'Borrando…' : 'Sí, borrar todo'}
+          titulo={capturas ? 'Quedan capturas sin borrar' : '¿Borrar tu cuenta?'}
+          mensaje={capturas
+            ? `Tu cuenta sigue como estaba, pero no se ${capturas === 1 ? 'ha podido borrar 1 captura que enviaste' : `han podido borrar ${capturas} capturas que enviaste`} con tus opiniones. Si sigues, se ${capturas === 1 ? 'quedará' : 'quedarán'} en nuestro almacén privado hasta que ${capturas === 1 ? 'la borremos' : 'las borremos'} a mano. Para que lo hagamos ya, escríbenos antes desde el correo de tu cuenta (ver Privacidad).`
+            : 'Se borran tu cuenta, tus datos sincronizados, tu Arena y tus opiniones con sus capturas, y se vacían los datos de la app en este dispositivo. NO se borra el nombre de los retos que creaste. No se puede deshacer; si quieres conservar tus datos, guarda antes una copia.'}
+          si={borrar === 'borrando' ? 'Borrando…' : capturas ? 'Borrar la cuenta igualmente' : 'Sí, borrar todo'}
           peligro
           no="Cancelar"
           onSi={async () => {
             if (borrar === 'borrando') return;
             setBorrar('borrando');
-            setBorrar((await p.cuenta?.onBorrar()) ? 'no' : 'error');
+            const r = (await p.cuenta?.onBorrar(capturas > 0)) ?? 'error';
+            if (typeof r === 'object') setCapturas(r.capturas);
+            setBorrar(typeof r === 'object' ? 'preguntar' : r === 'hecho' ? 'no' : 'error');
           }}
           onNo={() => setBorrar('no')}
         />

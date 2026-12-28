@@ -225,6 +225,26 @@ try {
   await A.clic('Enviar', -1);
   await espera(3500);
   prueba('al volver la red, el reintento funciona sin repetir nada', /Lo hemos recibido/.test(await A.texto()) && (await sql(`select count(*)::int as n from public.beta_opiniones`))[0].n === antes + 1);
+  // Falla el mensaje cuando la captura ya está subida, y después llega el mensaje pero se pierde la respuesta.
+  const mias = async () => (await objetos()).filter((x) => x.startsWith(`opiniones-adjuntos/${uid}/`)).length;
+  const opiniones = async () => (await sql(`select count(*)::int as n from public.beta_opiniones`))[0].n;
+  await A.clic('Cerrar', 0);
+  await A.clic('💬 Ayuda y opiniones');
+  await A.elegirArchivo(archivos.webp);
+  await A.rellenar('[aria-label="Tu mensaje"]', 'Prueba de fallo del mensaje con la captura ya subida');
+  const [capturasAntes, opinionesAntes] = [await mias(), await opiniones()];
+  await A.cmd('Network.setBlockedURLs', { urls: ['*rpc/enviar_opinion*'] });
+  await A.clic('Enviar', -1);
+  await espera(3000);
+  const trasFallo = await mias();
+  await A.cmd('Network.setBlockedURLs', { urls: [] });
+  await A.js(`(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(String(a[0]?.url??a[0]).includes('rpc/enviar_opinion')){window.fetch=f;throw new TypeError('Failed to fetch');}return r;};})()`);
+  await A.clic('Enviar', -1);
+  await espera(3000);
+  const sinRespuesta = /No se pudo enviar/.test(await A.texto()) && (await opiniones()) === opinionesAntes + 1;
+  await A.clic('Enviar', -1);
+  await espera(3000);
+  prueba('al reintentar se usa la captura ya subida, y si el envío anterior había llegado no se repite', trasFallo === capturasAntes + 1 && sinRespuesta && (await mias()) === capturasAntes + 1 && (await opiniones()) === opinionesAntes + 1 && /Lo hemos recibido/.test(await A.texto()), { capturasAntes, trasFallo, ahora: await mias(), opinionesAntes, opiniones: await opiniones(), sinRespuesta });
   // Cupo: se llenan hasta 10 las capturas de la persona (como administrador) y se intenta una más.
   const ya = (await objetos()).filter((x) => x.startsWith(`opiniones-adjuntos/${uid}/`)).length;
   for (let i = ya; i < 10; i++) await sql(`insert into storage.objects (bucket_id, name, owner_id) values ('opiniones-adjuntos', $1, $2)`, [`${uid}/${crypto.randomUUID()}.jpg`, uid]);

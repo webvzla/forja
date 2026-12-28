@@ -51,9 +51,16 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
   const [procesando, setProcesando] = useState(false);
   const [errorAdjunto, setErrorAdjunto] = useState('');
   const urlActual = useRef<string | null>(null);
+  // La captura que ya está subida y espera a que se envíe la opinión: al reintentar se usa la misma en vez de subir otra.
+  const subida = useRef<{ blob: Blob; ruta: string } | null>(null);
   const puedeAdjuntar = Platform.OS === 'web' && conCuenta;
-  useEffect(() => () => { if (urlActual.current) URL.revokeObjectURL(urlActual.current); }, []);
-  const soltar = () => { if (urlActual.current) URL.revokeObjectURL(urlActual.current); urlActual.current = null; };
+  const soltar = () => {
+    if (urlActual.current) URL.revokeObjectURL(urlActual.current);
+    urlActual.current = null;
+    if (sb && subida.current) void sb.storage.from(BUCKET_ADJUNTOS).remove([subida.current.ruta]).catch(() => {}); // no se va a enviar: no se queda guardada
+    subida.current = null;
+  };
+  useEffect(() => soltar, []);
   const quitarAdjunto = () => { soltar(); setAdjunto(null); setErrorAdjunto(''); };
   const procesarArchivo = async (f: File) => {
     setErrorAdjunto('');
@@ -102,20 +109,26 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
       // La captura (si la hay) se sube primero a SU carpeta privada; si falla, no se envía nada y se puede reintentar o quitarla.
       let ruta: string | null = null;
       if (adjunto && puedeAdjuntar) {
-        ruta = rutaAdjunto(u.id, uuidNuevo(), adjunto.tipo);
-        const { error: errorSubida } = await sb.storage.from(BUCKET_ADJUNTOS).upload(ruta, adjunto.blob, { contentType: adjunto.tipo, upsert: false, cacheControl: '3600' });
-        if (errorSubida) {
-          setMotivo(mensajeErrorSubida(String(errorSubida.message ?? '')));
-          return setEstado('error');
+        if (subida.current?.blob !== adjunto.blob) {
+          const nueva = rutaAdjunto(u.id, uuidNuevo(), adjunto.tipo);
+          const { error: errorSubida } = await sb.storage.from(BUCKET_ADJUNTOS).upload(nueva, adjunto.blob, { contentType: adjunto.tipo, upsert: false, cacheControl: '3600' });
+          if (errorSubida) {
+            setMotivo(mensajeErrorSubida(String(errorSubida.message ?? '')));
+            return setEstado('error');
+          }
+          subida.current = { blob: adjunto.blob, ruta: nueva };
         }
+        ruta = subida.current.ruta;
       }
       // Las estrellas solo cuentan en «Valorar FORJA»: si se marcaron y luego se cambió de tipo, no viajan.
       const { error } = await sb.rpc('enviar_opinion', { p_tipo: tipo, p_texto: texto.trim(), p_estrellas: tipo === 'valoracion' ? estrellas || null : null, p_version: VERSION, p_tecnico: tecnico, p_datos: datos, p_adjunto: ruta });
-      if (error) {
+      // Una captura va en una sola opinión: si ya está enlazada, el envío anterior llegó aunque no se recibiera la respuesta.
+      if (error && !(ruta && error.code === '23505')) {
         const m = String(error.message ?? '');
         setMotivo(/l[ií]mite|demasiad/i.test(m) ? 'Hoy ya has enviado varias opiniones. Inténtalo mañana o escríbenos por correo.' : 'No se pudo enviar. Revisa tu conexión o mándalo por correo.');
         return setEstado('error');
       }
+      subida.current = null;
       setEstado('enviado');
     } catch {
       setMotivo('No se pudo enviar. Revisa tu conexión o mándalo por correo.');
@@ -207,7 +220,7 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
               <Tarjeta>
                 <Text style={e.etiqueta}>Captura de pantalla (opcional)</Text>
                 <Text style={e.nota}>
-                  Puedes añadir una imagen (JPG, PNG o WebP; una sola, de hasta {formatoBytes(ADJUNTO_MAX_BYTES)}; máximo {MAX_CAPTURAS_POR_PERSONA} en total). Antes de subirla se reduce y se limpia en tu dispositivo: se borran los datos ocultos de la imagen (ubicación, cámara, fecha). Se guarda en un almacén privado que solo ve el equipo de FORJA y no se borra sola, tampoco al borrar tu cuenta: para quitarla, escríbenos. Revisa la vista previa: si se ve algo personal, quítala o tápalo antes.
+                  Puedes añadir una imagen (JPG, PNG o WebP; una sola, de hasta {formatoBytes(ADJUNTO_MAX_BYTES)}; máximo {MAX_CAPTURAS_POR_PERSONA} en total). Antes de subirla se reduce y se limpia en tu dispositivo: se borran los datos ocultos de la imagen (ubicación, cámara, fecha). Se guarda en un almacén privado que solo ve el equipo de FORJA y se borra al borrar tu cuenta: para quitarla antes, escríbenos. Revisa la vista previa: si se ve algo personal, quítala o tápalo antes.
                 </Text>
                 {adjunto ? (
                   <View style={{ gap: 8 }}>

@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Datos, claveDia, copiaDanada, copiaPreBeta, olvidarCopiaDanada } from './datos';
+import { Datos, claveDia, copiaDanada, copiaPreBeta, datosApartados, olvidarApartados, olvidarCopiaDanada } from './datos';
 import { APARIENCIA_ORIGINAL, Apariencia, Modo, TAMANOS_TEXTO, TEMAS, apariencia, guardarApariencia, mismaApariencia, paleta } from './tema';
 import { Aviso, Campo, Dialogo, Pantalla, Pildora, Segmentos, Seccion, Tarjeta, c, tam } from './ui';
 import { iaActiva } from './nube';
 import { Recomendar } from './Arena';
-import { compartirArchivo, exportarCopia } from './web';
+import { compartirArchivo, exportarCopia, textoCSV } from './web';
 import { Novedades } from './Beta';
 import { Opiniones } from './Opiniones';
 import { EnlacePrivacidad, EnlaceTerminos } from './Privacidad';
@@ -62,11 +62,10 @@ function exportarCSV(d: Datos) {
   for (const s of [...d.sesiones].reverse())
     for (const x of s.ejercicios)
       x.series.forEach((y, i) => filas.push([claveDia(s.fecha), s.rutinaNombre, String(s.minutos), x.nombre, String(i + 1), String(y.peso), String(y.reps), s.descarga ? 'sí' : 'no']));
-  const csv = filas.map((f) => f.map((v) => (/[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(';')).join('\n');
-  return compartirArchivo(new Blob(['﻿' + csv], { type: 'text/csv' }), `forja-entrenos-${claveDia()}.csv`, 'Mis entrenos de Forja');
+  return compartirArchivo(new Blob(['﻿' + textoCSV(filas)], { type: 'text/csv' }), `forja-entrenos-${claveDia()}.csv`, 'Mis entrenos de Forja');
 }
 
-export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inicio) => void; onApariencia: (a: Apariencia) => void; onRestaurar?: (copia: Datos) => void; conCuenta?: boolean; onDatos?: (f: (d: Datos) => Datos) => void }) {
+export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inicio) => void; onApariencia: (a: Apariencia) => void; onRestaurar?: (copia: Datos) => void; conCuenta?: boolean; uid?: string | null; onDatos?: (f: (d: Datos) => Datos) => void }) {
   const [a, setA] = useState<Apariencia>(apariencia);
   const [hex, setHex] = useState(apariencia.personal ?? '');
   const [msg, setMsg] = useState<{ t: string; tipo: 'ok' | 'error' } | null>(null);
@@ -77,12 +76,15 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
   const [restaurarPrevia, setRestaurarPrevia] = useState(false);
   const [danada, setDanada] = useState<string | null>(null); // lo que no se pudo leer
   const [borrarDanada, setBorrarDanada] = useState(false);
+  const [apartados, setApartados] = useState<string | null>(null); // datos que había en el dispositivo y no son de esta cuenta
+  const [borrarApartados, setBorrarApartados] = useState(false);
   const [retirar, setRetirar] = useState(false); // confirmación de retirar el consentimiento de «cómo ha ido / me dolió algo»
   useEffect(() => {
     hayNovedadesSinVer().then(setHayNuevas);
-    copiaPreBeta().then(setPrevia);
+    copiaPreBeta(p.uid).then(setPrevia);
     copiaDanada().then(setDanada);
-  }, [novedades]);
+    datosApartados().then(setApartados);
+  }, [novedades, p.uid]);
   const ocultas = p.d.ajustes?.inicio?.ocultas ?? [];
   const cambiado = !mismaApariencia(a, apariencia);
 
@@ -245,6 +247,13 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
               <Pildora chica tipo="neutro" texto="Borrar los datos dañados" onPress={() => setBorrarDanada(true)} />
             </>
           ) : null}
+          {apartados ? (
+            <>
+              <Text style={e.nota}>En este dispositivo había datos sin cuenta o de otra cuenta. No se han mezclado con los tuyos: están apartados aquí. Quien sea su dueño puede descargarlos y restaurarlos en su cuenta.</Text>
+              {Platform.OS === 'web' ? <Pildora chica tipo="neutro" texto="Descargar los datos apartados" onPress={() => exportarCopia(apartados)} /> : null}
+              <Pildora chica tipo="neutro" texto="Borrar los datos apartados" onPress={() => setBorrarApartados(true)} />
+            </>
+          ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
             <EnlaceTerminos />
             <EnlacePrivacidad />
@@ -264,6 +273,20 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
               setBorrarDanada(false);
             }}
             onNo={() => setBorrarDanada(false)}
+          />
+        ) : null}
+        {borrarApartados ? (
+          <Dialogo
+            titulo="¿Borrar los datos apartados?"
+            mensaje="Tus datos no se tocan. Los apartados se borran de este dispositivo y, si su dueño no tiene una copia ni una cuenta, no se pueden recuperar."
+            si="Borrarlos"
+            no="Cancelar"
+            peligro
+            onSi={() => {
+              void olvidarApartados().then(() => setApartados(null));
+              setBorrarApartados(false);
+            }}
+            onNo={() => setBorrarApartados(false)}
           />
         ) : null}
         {restaurarPrevia && previa ? (

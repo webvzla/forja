@@ -11,6 +11,19 @@ Se ha vuelto a calcular todo a partir de las fórmulas publicadas, sin usar el c
 
 Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (5 kg en pierna), las calorías que se añaden cada día de entreno y los valores del yogur y las legumbres del catálogo.
 
+## 2026-12-27 · Cuenta, copias y dependencias (rama `desarrollo`)
+
+- **Borrar la cuenta borra antes las capturas** de las opiniones, con la API de Storage (Supabase no admite borrarlas por SQL) y mientras la sesión sigue abierta. Sin red no se borra nada. Si alguna no se puede borrar, se dice cuántas y decide la persona.
+- **Una captura, una subida**: al reintentar una opinión se usa la que ya está subida, y se borra si se quita antes de enviar.
+- **El enlace de «cambiar contraseña» se anota al crear el cliente** (`vieneDelCorreo` en `nube.ts`), y la app lo consulta al abrirse: no depende de lo que tarde en montarse.
+- **En un dispositivo compartido, cada copia es de quien es**: la «copia previa a la beta» queda a nombre de la cuenta con la que comparte entrenos o rutinas y se borra con ella. Los datos de otra cuenta que no se importan se descargan o se borran en Ajustes.
+- **`leerCopia` revisa el archivo antes de restaurarlo**: tamaño, forma y fechas de cambio.
+- **La hoja de cálculo trata los nombres como texto**, con el apóstrofo delante que usan Excel y Google Sheets.
+- **La política de contenido enumera los archivos del lector de tickets**. Al cambiar de versión, `pwa.mjs` se para y pide revisar la lista. Comprobado leyendo un ticket con la librería real.
+- **Dependencias**: se actualizan solo las que tienen aviso y arreglo sin cambiar de versión mayor (`cross-spawn`, `ws`, `terser`, `node-forge`). `npm audit fix` entero movía más de cien paquetes, casi toda la compilación de Expo. Lo que queda es de herramientas de compilación y no va en la web.
+- **`avisar-opinion` usa nodemailer 11.4.0**, probada en Deno. La 11.4.1 salió hoy y Deno no instala por defecto nada con menos de 24 horas.
+- **Sin fijar las acciones de GitHub por hash**: no se ha podido comprobar cada hash en la API de GitHub desde aquí.
+
 ## 2026-12-25 · Revisión general (rama `desarrollo`)
 
 - **Se mejora lo que hay, no se rehace.** La base (pruebas, permisos de la base de datos, fusión entre dispositivos) era sólida. Se conservan el nombre, el verde, el tema oscuro, las cinco pestañas y todas las funciones.

@@ -34,11 +34,20 @@ test('validación del aviso: acepta lo esperado y descarta lo demás', () => {
 
 test('validación del aviso: rechaza formas no válidas', () => {
   for (const malo of [null, undefined, 'x', 5, [], {}, aviso({ id: 'no-uuid' }), aviso({ id: ID.toUpperCase() }), aviso({ tipo: 'otro' }), aviso({ tipo: 5 }),
-    aviso({ version: '1.0 <script>' }), aviso({ version: '' }), aviso({ version: 'x'.repeat(41) }), aviso({ con_adjunto: 'si' }), aviso({ creado: 'ayer' }), aviso({ creado: 5 })]) {
+    ...['constructor', 'toString', '__proto__', 'hasOwnProperty'].map((tipo) => aviso({ tipo })), aviso({ version: 5 }), aviso({ con_adjunto: 'si' }), aviso({ creado: 'ayer' }), aviso({ creado: 5 })]) {
     assert.equal(validarAviso(malo), null, JSON.stringify(malo));
   }
   assert.equal(validarAviso(aviso({ tabla: 'x' })).tabla, null, 'sin tabla válida se avisa igual, con enlace general');
   assert.equal(validarAviso(aviso({ tabla: -1 })).tabla, null);
+});
+
+test('la versión la manda el móvil: si no es una versión de FORJA, el aviso llega igual pero sin copiar ese texto', () => {
+  for (const v of ['1.0.0', '1.0.0-beta.2', '12.3.45-rc.1']) assert.equal(validarAviso(aviso({ version: v })).version, v);
+  for (const v of ['', '1.0 <script>', 'www.ejemplo.com', '1.0.0-www.ejemplo.com', '1.0.0\r\nBcc: x@y.z', '1.0.0\n', 'x'.repeat(5000)]) {
+    const c = construirCorreo(validarAviso(aviso({ version: v })), REF);
+    assert.match(c.texto, /Versión de la app: no reconocida/);
+    assert.ok(!/ejemplo|Bcc|script|xxx/i.test(c.asunto + c.texto + c.html), v.slice(0, 30));
+  }
 });
 
 test('enlace al panel: solo con una referencia de proyecto válida; la opinión se filtra por su id', () => {

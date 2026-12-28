@@ -94,6 +94,13 @@ export async function compartirTexto(texto: string): Promise<'compartido' | 'cop
   return 'copiado';
 }
 
+// Hoja de cálculo: un nombre que empieza por =, +, - o @ se abriría como fórmula en Excel o Google Sheets; con un apóstrofo delante es texto.
+export const textoCSV = (filas: string[][]) =>
+  filas.map((f) => f.map((v) => {
+    const t = /^\s*[=+\-@]/.test(v) ? `'${v}` : v;
+    return /[",;\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  }).join(';')).join('\n');
+
 export async function exportarCopia(contenido: string) {
   const h = new Date();
   const nombre = `forja-${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.json`; // día local, no el de Londres
