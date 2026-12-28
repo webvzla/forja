@@ -13,6 +13,8 @@
     <title>FORJA BETA</title>
     <style>
       html, body { height: 100%; margin: 0; background: #0E0F13; }
+      /* Instalada en un iPhone con botón de inicio, «100 %» no cuenta la barra de la hora y dejaba esos 20 px vacíos debajo del menú. */
+      @supports (-webkit-touch-callout: none) { @media (display-mode: standalone) { html { height: 100vh; } } }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
       input, textarea { scroll-margin: 12px; } /* al ponerlos a la vista (src/web.ts), que no queden pegados al borde */
