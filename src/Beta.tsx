@@ -3,12 +3,13 @@
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { PRUEBAS } from './config';
 import { Dialogo, Pantalla, Pildora, Tarjeta, c, tam } from './ui';
 import { NOVEDADES, VERSION, marcarNovedadesVistas } from './version';
 
 export const EtiquetaBeta = () => (
-  <View style={e.beta} accessibilityLabel="Versión beta">
-    <Text style={e.betaTexto}>BETA</Text>
+  <View style={[e.beta, PRUEBAS && { backgroundColor: '#FFB020' }]} accessibilityLabel={PRUEBAS ? 'Entorno de pruebas' : 'Versión beta'}>
+    <Text style={[e.betaTexto, PRUEBAS && { color: '#111111' }]}>{PRUEBAS ? 'PRUEBAS' : 'BETA'}</Text>
   </View>
 );
 
@@ -23,6 +24,7 @@ export function Novedades({ onCerrar }: { onCerrar: () => void }) {
     <Pantalla titulo="Qué hay de nuevo" cerrar="Cerrar novedades" onCerrar={onCerrar}>
       <ScrollView contentContainerStyle={e.pagina}>
         <Text style={e.nota}>Estás usando FORJA BETA {VERSION}. Mejoramos la app cada pocas semanas con vuestras opiniones.</Text>
+        {PRUEBAS ? <Text style={e.nota}>Esto es el entorno de pruebas. Usa otra base de datos: aquí no están tus datos ni tu cuenta de forjagym.app, y lo que hagas no les afecta.</Text> : null}
         {NOVEDADES.map((n) => (
           <Tarjeta key={n.version} destacada={n.version === VERSION}>
             <Text style={e.version}>{n.version} · {n.fecha}</Text>

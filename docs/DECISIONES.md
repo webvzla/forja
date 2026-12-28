@@ -2,6 +2,28 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-27 · Precisión de los cálculos
+
+Se ha vuelto a calcular todo a partir de las fórmulas publicadas, sin usar el código de la app (`scripts/pruebas/precision.test.mjs`). Las reglas de la beta.2 salen bien salvo dos, que se corrigen:
+
+- **Una semana cerrada con entrenos de menos se completa** (`calcularXp` en `xp.ts`). La beta.2 abre antes de que llegue la nube, así que un dispositivo sin poner al día podía cerrar la semana pasada con lo poco que tenía, y al sincronizar la racha pasaba de 6 a 0. Si aparecen más días entrenados que al cerrarla, se vuelve a contar con el objetivo de días de entonces y se queda la cifra más alta. Solo en las 4 últimas semanas, y sin tener en cuenta la madrugada del lunes: al cambiar de país, un domingo por la noche puede pasar a ser lunes.
+- **Subir repeticiones con el mismo peso no es estar estancado** (`estancado` en `reglas.ts`). La app pide llegar al tope de repeticiones antes de subir peso, pero a la tercera sesión (8, 9 y 10 repeticiones con 60 kg) daba el ejercicio por estancado y la revisión semanal lo cambiaba por otro. Ya pasaba en la beta.1.
+
+Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (5 kg en pierna), las calorías que se añaden cada día de entreno y los valores del yogur y las legumbres del catálogo.
+
+## 2026-12-27 · Cuenta, copias y dependencias (rama `desarrollo`)
+
+- **Borrar la cuenta borra antes las capturas** de las opiniones, con la API de Storage (Supabase no admite borrarlas por SQL) y mientras la sesión sigue abierta. Sin red no se borra nada. Si alguna no se puede borrar, se dice cuántas y decide la persona.
+- **Una captura, una subida**: al reintentar una opinión se usa la que ya está subida, y se borra si se quita antes de enviar.
+- **El enlace de «cambiar contraseña» se anota al crear el cliente** (`vieneDelCorreo` en `nube.ts`), y la app lo consulta al abrirse: no depende de lo que tarde en montarse.
+- **En un dispositivo compartido, cada copia es de quien es**: la «copia previa a la beta» queda a nombre de la cuenta con la que comparte entrenos o rutinas y se borra con ella. Los datos de otra cuenta que no se importan se descargan o se borran en Ajustes.
+- **`leerCopia` revisa el archivo antes de restaurarlo**: tamaño, forma y fechas de cambio.
+- **La hoja de cálculo trata los nombres como texto**, con el apóstrofo delante que usan Excel y Google Sheets.
+- **La política de contenido enumera los archivos del lector de tickets**. Al cambiar de versión, `pwa.mjs` se para y pide revisar la lista. Comprobado leyendo un ticket con la librería real.
+- **Dependencias**: se actualizan solo las que tienen aviso y arreglo sin cambiar de versión mayor (`cross-spawn`, `ws`, `terser`, `node-forge`). `npm audit fix` entero movía más de cien paquetes, casi toda la compilación de Expo. Lo que queda es de herramientas de compilación y no va en la web.
+- **`avisar-opinion` usa nodemailer 11.4.0**, probada en Deno. La 11.4.1 salió hoy y Deno no instala por defecto nada con menos de 24 horas.
+- **Sin fijar las acciones de GitHub por hash**: no se ha podido comprobar cada hash en la API de GitHub desde aquí.
+
 ## 2026-12-25 · Revisión general (rama `desarrollo`)
 
 - **Se mejora lo que hay, no se rehace.** La base (pruebas, permisos de la base de datos, fusión entre dispositivos) era sólida. Se conservan el nombre, el verde, el tema oscuro, las cinco pestañas y todas las funciones.

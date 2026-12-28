@@ -3,7 +3,7 @@
 // sobre un Postgres real en memoria (PGlite) con las migraciones y RLS de verdad.
 // Uso: node supabase/pruebas/servidor-simulado.mjs [puerto]
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { baseDeDatos } from './sql.test.mjs';
 
@@ -24,6 +24,7 @@ async function como(uid, f) {
 
 const metadatos = new Map(); // id -> user_metadata que se envió al registrarse (options.data), como hace Supabase
 const registro = []; // solo para la prueba: qué token de captcha llegó a cada petición de autenticación
+const enlaces = new Map(); // correo -> { codigo, reto } del último enlace para cambiar la contraseña
 const refrescos = new Map(); // refresh_token -> {id, email}: de un solo uso, como en Supabase
 function sesion(u) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -44,8 +45,9 @@ async function firma(fn) {
 }
 
 // ---- Storage simulado (solo lo que usan las capturas): subida multipart a un bucket, con las MISMAS políticas RLS reales (la subida hace un
-// INSERT en storage.objects como la persona) y las restricciones del bucket (tamaño y tipos). Todo lo que sea leer devuelve «no encontrado»,
-// como un bucket privado sin políticas de lectura. Los bytes se guardan en memoria solo para que la prueba pueda inspeccionarlos.
+// INSERT en storage.objects como la persona) y las restricciones del bucket (tamaño y tipos). Listar y borrar también pasan por las políticas:
+// como en el servidor real, lo que no se puede ver no sale en la lista, y lo que no se puede borrar se queda sin dar error. Descargar devuelve
+// «no encontrado», como un bucket privado sin permiso. Los bytes se guardan en memoria solo para que la prueba pueda inspeccionarlos.
 const objetos = new Map(); // 'bucket/ruta' -> { tipo, bytes }
 function extraerParte(bruto, limite) {
   const sep = Buffer.from(`--${limite}`);
@@ -66,6 +68,18 @@ function extraerParte(bruto, limite) {
   return { tipo: 'application/octet-stream', bytes: Buffer.alloc(0) };
 }
 async function almacen(req, url, bruto, uid, enviar) {
+  const cubo = url.pathname.match(/^\/storage\/v1\/object\/(list\/)?([\w-]+)$/);
+  if (cubo && ((req.method === 'POST' && cubo[1]) || (req.method === 'DELETE' && !cubo[1]))) {
+    const { prefix = '', prefixes = [], limit = 100 } = JSON.parse(bruto.toString('utf8') || '{}');
+    if (cubo[1]) {
+      const carpeta = prefix ? `${prefix.replace(/\/$/, '')}/` : '';
+      const filas = await como(uid, async (tx) => (await tx.query(`select id, name from storage.objects where bucket_id = $1 and left(name, $2) = $3 order by name limit $4`, [cubo[2], carpeta.length, carpeta, limit])).rows);
+      return enviar(200, filas.map((x) => ({ id: x.id, name: x.name.slice(carpeta.length) })));
+    }
+    const filas = await como(uid, async (tx) => (await tx.query(`delete from storage.objects where bucket_id = $1 and name = any($2) returning id, name`, [cubo[2], prefixes])).rows);
+    for (const x of filas) objetos.delete(`${cubo[2]}/${x.name}`);
+    return enviar(200, filas);
+  }
   const m = url.pathname.match(/^\/storage\/v1\/object\/(?:(public|authenticated|sign|info)\/)?([^/]+)\/(.+)$/);
   if (!m) return enviar(404, { statusCode: '404', error: 'not_found', message: 'ruta no válida' });
   const [, modo, bucket, ruta] = m;
@@ -117,7 +131,22 @@ http.createServer(async (req, res) => {
       registro.push({ ruta: url.pathname, captcha: t });
       if (t === 'token-malo') return enviar(400, { code: 400, error_code: 'captcha_failed', msg: 'captcha verification process failed' });
     }
-    if (url.pathname === '/auth/v1/recover') return enviar(200, {});
+    // El enlace del correo trae un código de un solo uso que solo vale en el dispositivo que lo pidió (PKCE), como en Supabase.
+    if (url.pathname === '/auth/v1/recover') {
+      if (claves.has(cuerpo.email)) enlaces.set(cuerpo.email, { codigo: randomUUID(), reto: cuerpo.code_challenge ?? null });
+      return enviar(200, {});
+    }
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
+      const [correo, x] = [...enlaces].find(([, e]) => e.codigo === cuerpo.auth_code) ?? [];
+      if (!x || createHash('sha256').update(cuerpo.code_verifier ?? '').digest('base64url') !== x.reto) return enviar(400, { code: 400, error_code: 'bad_code_verifier', msg: 'code challenge does not match previously saved code verifier' });
+      enlaces.delete(correo);
+      return enviar(200, sesion({ id: claves.get(correo).id, email: correo }));
+    }
+    if (url.pathname === '/auth/v1/user' && req.method === 'PUT') {
+      if (!uid) return enviar(401, { msg: 'no session' });
+      if (cuerpo.password) claves.get(claims.email).clave = cuerpo.password;
+      return enviar(200, sesion({ id: uid, email: claims.email }).user);
+    }
     if (url.pathname === '/auth/v1/signup') {
       if (claves.has(cuerpo.email)) return enviar(422, { code: 'user_already_exists', msg: 'User already registered' });
       const id = (await db.query(`insert into auth.users (email) values ($1) returning id`, [cuerpo.email])).rows[0].id;
@@ -148,8 +177,12 @@ http.createServer(async (req, res) => {
       const usados = nombres.map((n, i) => [n, f.tipos[i]]).filter(([n]) => n in cuerpo);
       const params = usados.map(([n, t]) => (t === 'jsonb' && cuerpo[n] !== null ? JSON.stringify(cuerpo[n]) : cuerpo[n]));
       const args = usados.map(([n, t], i) => `${n} => $${i + 1}::${t}`).join(', ');
-      const filas = await como(uid, async (tx) => (await tx.query(f.proretset ? `select * from public.${m[1]}(${args})` : `select public.${m[1]}(${args}) as r`, params)).rows);
-      return enviar(200, f.proretset ? filas : (filas[0]?.r ?? null));
+      // Como PostgREST: una función puede fijar el código de la respuesta con `response.status`.
+      const [filas, estado] = await como(uid, async (tx) => [
+        (await tx.query(f.proretset ? `select * from public.${m[1]}(${args})` : `select public.${m[1]}(${args}) as r`, params)).rows,
+        (await tx.query(`select nullif(current_setting('response.status', true), '') as e`)).rows[0].e,
+      ]);
+      return enviar(Number(estado ?? 200), f.proretset ? filas : (filas[0]?.r ?? null));
     }
 
     // ---- Tabla datos_usuario ----
@@ -202,6 +235,7 @@ http.createServer(async (req, res) => {
       const o = objetos.get(url.searchParams.get('ruta'));
       return o ? enviar(200, { tipo: o.tipo, bytes: o.bytes.length, base64: o.bytes.toString('base64') }) : enviar(404, { message: 'no hay objeto' });
     }
+    if (url.pathname === '/__prueba/enlace' && req.headers['x-prueba'] === 'si') return enviar(200, enlaces.get(url.searchParams.get('correo')) ?? null);
     if (url.pathname === '/__prueba/objetos' && req.headers['x-prueba'] === 'si') return enviar(200, [...objetos.keys()]);
     if (url.pathname === '/__prueba/sql' && req.headers['x-prueba'] === 'si') {
       return enviar(200, (await db.query(cuerpo.sql, cuerpo.params ?? [])).rows);

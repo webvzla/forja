@@ -16,6 +16,7 @@ import { inicioSemana } from './reglas';
 const DIA = 86400000;
 const SEMANA = 7 * DIA;
 const MAX_SEMANAS = 520; // diez años
+const SEMANAS_REVISABLES = 4; // cerradas que aún pueden completarse con entrenos que llegan tarde de otro dispositivo
 
 // Semana cerrada: [puntos, entrenos, días objetivo]. La clave es el lunes (AAAA-MM-DD).
 export type SemanaCerrada = [number, number, number];
@@ -113,9 +114,25 @@ export function calcularXp(d: Datos): EstadoXp | null {
   const claveActual = claveDia(lunesDeSemana(0, ahora));
   const empezoAMedias = primero - inicioSemana(primero) >= DIA; // primer registro a partir del martes
 
+  // Una semana se pudo cerrar sin todos sus entrenos: el dispositivo que la cerró aún no tenía los de otro. Si ahora hay más días
+  // entrenados que al cerrarla, se completa con el objetivo de entonces; nunca baja. La madrugada del lunes no cuenta para decidirlo:
+  // al cambiar de país, un domingo por la noche de Caracas es lunes en Madrid y ya contó en la semana anterior.
+  const diasDe = new Map<string, Set<string>>();
+  const desde = lunesDeSemana(Math.min(N, SEMANAS_REVISABLES), ahora);
+  for (const s of d.sesiones) {
+    const lunes = inicioSemana(s.fecha);
+    if (s.fecha < desde || s.fecha >= lunesActual || s.fecha < lunes + DIA / 4) continue;
+    const k = claveDia(lunes);
+    diasDe.set(k, (diasDe.get(k) ?? new Set()).add(claveDia(s.fecha)));
+  }
+  const incompleta = (clave: string) => (diasDe.get(clave)?.size ?? 0) > (guardado[clave]?.[1] ?? Infinity);
+
   // Con las semanas cerradas ya guardadas solo hace falta calcular la semana en curso.
   let faltaAlguna = false;
-  for (let i = 1; i <= N && !faltaAlguna; i++) faltaAlguna = !guardado[claveDia(lunesDeSemana(i, ahora))];
+  for (let i = 1; i <= N && !faltaAlguna; i++) {
+    const clave = claveDia(lunesDeSemana(i, ahora));
+    faltaAlguna = !guardado[clave] || incompleta(clave);
+  }
   const n = faltaAlguna ? N + 1 : 1;
   const todas: Semana[] = misSemanas(d, n); // todas[n - 1 - i] = semana i (0 = esta)
   const semanas: Record<string, SemanaCerrada> = { ...guardado };
@@ -130,7 +147,7 @@ export function calcularXp(d: Datos): EstadoXp | null {
     const clave = claveDia(lunesDeSemana(i, ahora));
     const previa = i > 0 ? semanas[clave] : undefined;
     let puntos: number, entrenos: number, obj: number;
-    if (previa) {
+    if (previa && !incompleta(clave)) {
       [puntos, entrenos, obj] = previa;
       const pico = picos[clave] ?? 0; // pico de otro dispositivo para una semana que aquí ya estaba cerrada
       if (pico > puntos) {
@@ -142,13 +159,13 @@ export function calcularXp(d: Datos): EstadoXp | null {
     } else {
       const s = todas[n - 1 - i];
       entrenos = s.entrenos;
-      obj = objetivo;
+      obj = previa ? previa[2] : objetivo;
       const cumplida = entrenos >= obj;
       const seguidas = cumplida ? racha + 1 : 0;
       if (cumplida || i > 0) racha = seguidas; // la semana en curso aún se puede cumplir: no corta la racha (ni da puntos por ella)
       const calculado = puntosSemana({ ...s, objetivo: obj, retos: 0, racha: seguidas });
       // Si la semana tuvo más puntos antes (se borró un entreno), se respeta el máximo alcanzado.
-      puntos = Math.max(calculado, picos[clave] ?? 0);
+      puntos = Math.max(calculado, picos[clave] ?? 0, previa ? previa[0] : 0);
       if (i > 0) {
         semanas[clave] = [puntos, entrenos, obj];
         nuevo = true;

@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
 import { IA_ACTIVA, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
+import { BUCKET_ADJUNTOS } from './adjuntos';
 import { Datos, limpiar } from './datos';
 import { olvidarArena } from './servidorArena';
 import { esquemaMasNuevo, fusionarDatos } from './fusion';
@@ -55,6 +56,14 @@ function olvidarFalloDeRed() {
   if (auth?.lastRefreshFailure?.result?.error?.name === 'AuthRetryableFetchError') auth.lastRefreshFailure = null;
 }
 
+// El enlace «cambiar contraseña» del correo se resuelve al crear el cliente, quizá antes de que la app esté montada: se anota aquí
+// y la app lo consulta al abrirse.
+let delCorreo = false;
+sb?.auth.onAuthStateChange((ev) => {
+  if (ev === 'PASSWORD_RECOVERY') delCorreo = true;
+});
+export const vieneDelCorreo = () => delCorreo;
+
 export async function usuarioActual(): Promise<User | null> {
   if (!sb) return null;
   olvidarFalloDeRed();
@@ -86,14 +95,30 @@ export function mensajeError(e: unknown) {
   return 'No se pudo completar. Revisa tu conexión e inténtalo de nuevo.';
 }
 
-export async function borrarCuenta(): Promise<boolean> {
-  if (!sb) return false;
+// Borra las capturas que la persona envió con sus opiniones y dice cuántas quedan (null = no se ha podido saber).
+async function borrarCapturas(uid: string): Promise<number | null> {
+  if (!sb) return null;
+  const almacen = sb.storage.from(BUCKET_ADJUNTOS);
+  const { data } = await almacen.list(uid, { limit: 100 });
+  if (data?.length) await almacen.remove(data.map((x) => `${uid}/${x.name}`));
+  const { data: quedan, error } = await sb.rpc('mis_adjuntos_usados');
+  return error ? null : Number(quedan) || 0;
+}
+
+export type Borrado = 'hecho' | 'error' | { capturas: number };
+// Las capturas se borran ANTES que la cuenta, mientras hay sesión para hacerlo. Si queda alguna no se
+// sigue sin decirlo: decide la persona (`conCapturas`).
+export async function borrarCuenta(conCapturas = false): Promise<Borrado> {
   const uid = (await usuarioActual())?.id;
+  if (!sb || !uid) return 'error';
+  const quedan = await borrarCapturas(uid).catch(() => null);
+  if (quedan === null) return 'error';
+  if (quedan && !conCapturas) return { capturas: quedan };
   const { error } = await sb.rpc('borrar_mi_cuenta');
-  if (error) return false;
-  if (uid) await olvidarArena(uid);
+  if (error) return 'error';
+  await olvidarArena(uid);
   await sb.auth.signOut({ scope: 'local' });
-  return true;
+  return 'hecho';
 }
 
 // ---------- Datos ----------

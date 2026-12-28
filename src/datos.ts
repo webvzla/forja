@@ -193,7 +193,41 @@ export const datosIniciales = (): Datos => ({
 // había (clave aparte, no se toca nunca más) y se anota para dar la bienvenida una sola vez.
 const COPIA_PREVIA = `${CLAVE}:copia-pre-beta`;
 const MARCA_BETA = 'mi-gym:beta-v1';
-export const copiaPreBeta = () => AsyncStorage.getItem(COPIA_PREVIA).catch(() => null);
+const DUENO_PREVIA = `${COPIA_PREVIA}:dueno`;
+const leerClave = (k: string): Promise<string | null> => AsyncStorage.getItem(k).catch(() => null);
+// En un móvil que usan varias personas, cada copia va a nombre de su cuenta. Mientras no haya entrado nadie, a quien use el dispositivo.
+export async function copiaPreBeta(uid: string | null = null): Promise<string | null> {
+  const dueno = await leerClave(DUENO_PREVIA);
+  return !dueno || dueno === uid ? leerClave(COPIA_PREVIA) : null;
+}
+// Al entrar con una cuenta se anota de quién es la copia: de esa cuenta, si comparten algún entreno o rutina; si no, de otra persona.
+// Una copia sin entrenos ni rutinas no se puede comparar: vale que el dispositivo ya fuera de esa cuenta (`yaEra`).
+export async function anotarDuenoPrevia(uid: string, d: Datos, yaEra: boolean) {
+  if (await leerClave(DUENO_PREVIA)) return;
+  const copia = await leerClave(COPIA_PREVIA);
+  if (!copia) return;
+  let suya = false;
+  try {
+    const x = limpiar(JSON.parse(copia));
+    const ids = new Set([...d.sesiones, ...d.rutinas].map((y) => y.id));
+    const suyos = [...(x.sesiones ?? []), ...(x.rutinas ?? [])];
+    suya = suyos.length ? suyos.some((y) => ids.has(y.id)) : yaEra;
+  } catch {
+    /* no se entiende: no se le enseña a nadie más */
+  }
+  await AsyncStorage.setItem(DUENO_PREVIA, suya ? uid : 'otra-persona').catch(() => {});
+}
+// Al borrar la cuenta (solo si la copia es suya).
+export async function olvidarCopiaPreBeta(uid: string) {
+  if ((await leerClave(DUENO_PREVIA)) !== uid) return;
+  for (const k of [COPIA_PREVIA, DUENO_PREVIA]) await AsyncStorage.removeItem(k).catch(() => {});
+}
+
+// Datos que había en el dispositivo y no eran de la cuenta que entró: se apartan aquí y se pregunta si importarlos.
+const APARTADOS = `${CLAVE}:otra-cuenta`;
+export const datosApartados = () => leerClave(APARTADOS);
+export const apartarDatos = (d: Datos): Promise<void> => AsyncStorage.setItem(APARTADOS, JSON.stringify(d)).catch(() => {});
+export const olvidarApartados = (): Promise<void> => AsyncStorage.removeItem(APARTADOS).catch(() => {});
 export async function bienvenidaBeta(): Promise<{ conDatos: boolean } | null> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(MARCA_BETA)) ?? 'null');
@@ -355,6 +389,23 @@ export function esCopiaValida(x: unknown): boolean {
   if (!esObj(x) || !Array.isArray(x.rutinas) || !Array.isArray(x.sesiones)) return false;
   const l = limpiar(x);
   return x.rutinas.length + x.sesiones.length === 0 || (l.rutinas ?? []).length + (l.sesiones ?? []).length > 0;
+}
+
+// Archivo que elige la persona en «Restaurar copia». Se comprueba antes de tocar nada.
+export const COPIA_MAX_BYTES = 6 * 1024 * 1024; // el navegador guarda unos 5 MB por web, y la cuenta admite 3
+const poco = (x: unknown, nivel = 0): boolean => !x || typeof x !== 'object' || (nivel < 40 && Object.values(x).every((v) => poco(v, nivel + 1)));
+export function leerCopia(texto: string, ahora = Date.now()): Datos | null {
+  try {
+    const x: unknown = JSON.parse(texto);
+    if (!poco(x) || !esCopiaValida(x)) return null; // demasiado anidado: no lo ha hecho FORJA
+    const copia = JSON.parse(texto, (k, v) => (k === '__proto__' ? undefined : v)) as Datos;
+    // Las marcas de «cambiado» no pueden ser futuras: se recortan a ahora.
+    const s = copia.ajustes?.sync;
+    if (esObj(s)) for (const m of [s.mod, s.borrados]) if (esObj(m)) for (const k of Object.keys(m)) if (Number(m[k]) > ahora) m[k] = ahora;
+    return copia;
+  } catch {
+    return null;
+  }
 }
 
 // ---------- Leer y guardar ----------

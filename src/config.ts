@@ -31,6 +31,10 @@ const claveCaptcha = (process.env.EXPO_PUBLIC_CAPTCHA_SITEKEY ?? '').trim();
 export const CAPTCHA_SITEKEY = /^[0-9]x[A-Za-z0-9_-]{16,}$/.test(claveCaptcha) ? claveCaptcha : '';
 if (claveCaptcha && !CAPTCHA_SITEKEY) console.error('FORJA: la clave del captcha no tiene el formato de una site key de Turnstile. No se usará.');
 
+// Entorno de pruebas (https://pruebas.forjagym.app): otra base de datos, otro nombre y la etiqueta PRUEBAS a la vista, para que nadie lo
+// confunda con la app de verdad. Lo pone scripts/entorno-pruebas/publicar.mjs; la web publicada nunca lo lleva.
+export const PRUEBAS = process.env.EXPO_PUBLIC_ENTORNO === 'pruebas';
+
 // Inteligencia artificial (Gemini): aplazada a una fase posterior. Mientras sea false, la app no
 // muestra ni llama a ninguna función de IA (ticket por IA, foto del plato, recetas con IA, chat del
 // coach) y todo funciona con las reglas y el lector de tickets del propio móvil.

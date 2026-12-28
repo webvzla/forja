@@ -24,12 +24,14 @@ export function validarAviso(x: unknown): Aviso | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Record<string, unknown>;
   if (typeof o.id !== 'string' || !UUID.test(o.id)) return null;
-  if (typeof o.tipo !== 'string' || !(o.tipo in TIPOS)) return null;
-  if (typeof o.version !== 'string' || !/^[0-9A-Za-z.+-]{1,40}$/.test(o.version)) return null;
+  if (typeof o.tipo !== 'string' || !Object.hasOwn(TIPOS, o.tipo)) return null;
+  if (typeof o.version !== 'string') return null;
+  // La versión la manda el móvil: si no tiene la forma de una versión de FORJA se avisa igual, pero sin copiar ese texto al correo.
+  const version = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-(alfa|beta|rc)\.\d{1,3})?$/.test(o.version) ? o.version : 'no reconocida';
   if (typeof o.con_adjunto !== 'boolean') return null;
   if (typeof o.creado !== 'string' || Number.isNaN(Date.parse(o.creado))) return null;
   const tabla = typeof o.tabla === 'number' && Number.isInteger(o.tabla) && o.tabla > 0 ? o.tabla : null;
-  return { id: o.id, tipo: o.tipo as Aviso['tipo'], version: o.version, con_adjunto: o.con_adjunto, creado: new Date(o.creado).toISOString(), tabla };
+  return { id: o.id, tipo: o.tipo as Aviso['tipo'], version, con_adjunto: o.con_adjunto, creado: new Date(o.creado).toISOString(), tabla };
 }
 
 export const enlacePanel = (ref: string | null | undefined, aviso: Aviso): string | null => {
@@ -57,7 +59,7 @@ export function construirCorreo(aviso: Aviso, ref: string | null | undefined): {
     'Este aviso no incluye el texto de la opinión, ni datos de la persona, ni sus entrenos.',
   ].filter((l, i, a) => !(l === '' && a[i - 1] === '' ));
   const texto = lineas.join('\n');
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;line-height:22px;color:#14161a">${lineas
     .map((l) => (l.startsWith('Ábrela en el panel de Supabase (te pedirá') && enlace ? `<p>Ábrela en el panel de Supabase (te pedirá tu sesión): <a href="${esc(enlace)}">abrir la opinión</a></p>` : l ? `<p>${esc(l)}</p>` : ''))
     .join('')}</div>`;

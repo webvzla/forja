@@ -3,7 +3,7 @@
 // Son pruebas de LÓGICA con datos de ejemplo; no sustituyen a usar la app semanas con tus entrenos reales.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 
 import { UMBRALES, aplicarCambioDificultad, recomendar, registrarSensacion, resumenSensaciones, senales, silenciarRecomendacion } from '../../src/adaptacion.ts';
 import { datosIniciales, dificultadDe } from '../../src/datos.ts';
@@ -13,6 +13,10 @@ import { ajustarPlan, generarPlan, reajustarPlan, seriesBase } from '../../src/r
 import { calcularXp, lunesDeSemana } from '../../src/xp.ts';
 
 const DIA = 86400000;
+// Siempre es jueves a mediodía: estos datos de ejemplo traen 5 semanas seguidas, que es justo cuando FORJA aconseja una semana suave, y
+// en lunes o martes entraban en esa cuenta. Las pruebas fallaban o no según el día en que se ejecutaran.
+const JUEVES = new Date(2026, 11, 24, 12).getTime();
+mock.timers.enable({ apis: ['Date'], now: JUEVES });
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const quitaIds = (rutinas) => rutinas.map((r) => ({ nombre: r.nombre, dia: r.dia, ejercicios: r.ejercicios.map((e) => ({ n: e.nombre, s: e.series, r: e.reps, rm: e.repsMax, d: e.descanso })) }));
 
@@ -166,6 +170,14 @@ test('con constancia pero sin respuestas de «cómo ha ido»: mantener y se expl
   assert.equal(r.informativa, true);
   assert.deepEqual(r.acciones, []);
   assert.match(r.motivos[0], /llevo 0 de 5 respuestas/);
+});
+test('la recomendación no depende del día de la semana en que se mire', () => {
+  for (let k = 0; k < 7; k++) {
+    mock.timers.setTime(new Date(2026, 11, 21 + k, 20).getTime());
+    const con = (semanas, sens) => recomendar(conDatos({ sesiones: historia({ semanas, sens: () => sens }) })).tipo;
+    assert.deepEqual([con(4, 'facil'), con(4, 'duro'), con(4, undefined), con(2, 'facil')], ['subir', 'bajar', 'mantener', 'sin-datos'], `día ${k}`);
+  }
+  mock.timers.setTime(JUEVES);
 });
 test('subir: constancia alta + mayoría de entrenos fáciles; ofrece subir o mantener, nunca lo aplica', () => {
   const d = conDatos({ sesiones: base5('facil') });

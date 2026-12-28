@@ -5,8 +5,8 @@ import { ActivityIndicator, Platform, Pressable, SafeAreaView, StyleSheet, Text,
 import { fijarPropios } from './src/alimentos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
-import { CLAVE, Datos, Nivel3, Perfil, Rutina, bienvenidaBeta, cargar, cerrarActivo, claveDia, copiaDanada, copiaPreBeta, datosIniciales, formatoNum, guardar, iniciarActivo, limpiar, marcarBienvenidaVista, olvidarCopiaDanada, pesoMaximo, sanear, ultimaVez } from './src/datos';
-import { EstadoNube, alCambiarEstado, alFusionarProgreso, borrarCuenta, cargarNube, cerrarSesion, eligioSinCuenta, guardarNube, nubeActiva, olvidarSincronizacion, sb, sincronizarAhora, usarSinCuenta, usuarioActual, usuarioGuardado, volcarYa } from './src/nube';
+import { CLAVE, Datos, Nivel3, Perfil, Rutina, bienvenidaBeta, cargar, anotarDuenoPrevia, apartarDatos, cerrarActivo, claveDia, copiaDanada, copiaPreBeta, datosApartados, datosIniciales, formatoNum, guardar, iniciarActivo, limpiar, marcarBienvenidaVista, olvidarApartados, olvidarCopiaDanada, olvidarCopiaPreBeta, pesoMaximo, sanear, ultimaVez } from './src/datos';
+import { EstadoNube, alCambiarEstado, alFusionarProgreso, borrarCuenta, cargarNube, cerrarSesion, eligioSinCuenta, guardarNube, nubeActiva, olvidarSincronizacion, sb, sincronizarAhora, usarSinCuenta, usuarioActual, usuarioGuardado, vieneDelCorreo, volcarYa } from './src/nube';
 import { esVacio, esquemaMasNuevo, fusionarDatos, registrarCambios } from './src/fusion';
 import { claveRetirada, conservarDecision, decisionSensaciones, fijarSensaciones, hayRespuestasSinConsentimiento, marcarPermiso, prepararAlEntrar, quitarSensaciones, respuestasGuardadas, sensacionesPermitidas, sinConsentimientoAjeno, sinRespuestasNoPermitidas } from './src/consentimientos';
 import { Cuenta } from './src/Cuenta';
@@ -40,10 +40,8 @@ import { EstadoVersion, comprobarVersion } from './src/version';
 import { campoALaVista, exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
-// Datos de este dispositivo que eran de otra cuenta: se guardan aparte y se pregunta hasta que se conteste.
-const OTRA_CUENTA = 'mi-gym:v1:otra-cuenta';
 const DANADO_VISTO = 'mi-gym:danado-visto';
-const PREGUNTAR_OTRA = 'mi-gym:otra-cuenta-pendiente'; // id de la cuenta a la que se le ofrecen
+const PREGUNTAR_OTRA = 'mi-gym:otra-cuenta-pendiente'; // id de la cuenta a la que se le ofrecen los datos apartados, hasta que conteste
 
 type Resumen = { id: string; minutos: number; series: number; kilos: number; records: string[] };
 
@@ -92,10 +90,10 @@ function Forja() {
   // tenía datos de OTRA cuenta, no se mezclan: se pregunta si importarlos.
   //   · `enPantalla`: lo de este dispositivo ya se está usando (ver el arranque); se fusiona con lo que haya en ese momento.
   //   · `sinRed`: no se ha podido comprobar la sesión; se sigue con lo de este dispositivo y se sincronizará al volver la red.
-  const entrar = async (u: User, { enPantalla = false, sinRed = false } = {}) => {
+  const entrar = async (u: User, { enPantalla = false, sinRed = false, alAbrir = false } = {}) => {
     const mio = ++turno.current;
     if (!enPantalla) setDatosCrudo(null); // hasta saber qué hay en la cuenta no se puede tocar nada: lo que se hiciera se perdería
-    setPantallaCuenta(null);
+    setPantallaCuenta(alAbrir && vieneDelCorreo() ? 'nueva' : null); // quien abre el enlace de «cambiar contraseña» primero la cambia
     setDecidiendoSens(true);
     setUsuario(u);
     iniciarCola(u.id);
@@ -104,7 +102,7 @@ function Forja() {
     const propios = !dueno || dueno === u.id;
     if (!propios && !esVacio(local)) {
       // Antes de sustituirlos por los de la cuenta: si se cierra la app sin contestar, no se pierden y se vuelve a preguntar.
-      await AsyncStorage.setItem(OTRA_CUENTA, JSON.stringify(local)).catch(() => {});
+      await apartarDatos(local);
       await AsyncStorage.setItem(PREGUNTAR_OTRA, u.id).catch(() => {});
     }
     const leida = sinRed ? 'error' : await cargarNube(u.id);
@@ -143,18 +141,17 @@ function Forja() {
     if (ap && !mismaApariencia(ap, apariencia)) guardarApariencia(ap);
     setDecidiendoSens(false); // a partir de aquí el efecto de guardado sube los datos (también los de una cuenta recién creada)
     if ((await AsyncStorage.getItem(PREGUNTAR_OTRA).catch(() => null)) === u.id) {
-      const otra = await AsyncStorage.getItem(OTRA_CUENTA).catch(() => null);
+      const otra = await datosApartados();
       if (turno.current === mio) setImportar(otra ? sanear(JSON.parse(otra)) : null);
     }
+    if (leida !== 'error' && !masNueva) await anotarDuenoPrevia(u.id, listo, dueno === u.id);
     await AsyncStorage.setItem(DUENO, u.id);
     await usarSinCuenta(false);
   };
 
-  const salir = async (borrar = false, aunqueSePierda = false) => {
-    if (borrar) {
-      if (!(await borrarCuenta())) return false;
-      if (usuario) await AsyncStorage.removeItem(claveRetirada(usuario.id)).catch(() => {});
-    } else {
+  // Cierra la sesión y vacía este dispositivo. `borrado`: la cuenta ya no existe, así que no hay nada que subir ni sesión que cerrar.
+  const salir = async (aunqueSePierda = false, borrado = false) => {
+    if (!borrado) {
       // Lo último que hiciste (y tu progreso) se sube antes de cerrar la sesión: al volver a entrar sigue ahí. Si no se puede,
       // no se cierra sin más (los datos de este dispositivo se vacían): se avisa y decides tú.
       setSalida('guardando');
@@ -182,6 +179,17 @@ function Forja() {
     return true;
   };
 
+  const borrarMiCuenta = async (conCapturas: boolean) => {
+    const r = await borrarCuenta(conCapturas);
+    if (r !== 'hecho') return r;
+    if (usuario) {
+      await AsyncStorage.removeItem(claveRetirada(usuario.id)).catch(() => {});
+      await olvidarCopiaPreBeta(usuario.id);
+    }
+    await salir(false, true);
+    return r;
+  };
+
   useEffect(() => {
     alCambiarEstado(setEstadoNube);
     (async () => {
@@ -202,10 +210,10 @@ function Forja() {
       const alEmpezar = turno.current;
       const u = nubeActiva ? await usuarioActual() : null;
       if (turno.current !== alEmpezar) return; // mientras tanto se cerró la sesión o se entró a mano
-      if (u) return entrar(u, { enPantalla });
+      if (u) return entrar(u, { enPantalla, alAbrir: true });
       if (enPantalla) {
         // Sigue habiendo sesión pero no se pudo renovar: falta red, no la cuenta. Si el servidor la rechazó, ya no está guardada.
-        if (await usuarioGuardado()) return entrar(guardado, { enPantalla, sinRed: true });
+        if (await usuarioGuardado()) return entrar(guardado, { enPantalla, sinRed: true, alAbrir: true });
         setUsuario(null);
         setDecidiendoSens(false);
       }
@@ -387,6 +395,7 @@ function Forja() {
       <SafeAreaView style={e.raiz}>
         <StatusBar style={c.oscuro ? 'light' : 'dark'} />
         <Cuenta
+          key={pantallaCuenta}
           modoInicial={pantallaCuenta}
           invitacion={invitacion}
           onListo={entrar}
@@ -532,7 +541,7 @@ function Forja() {
               <Coach
                 datos={datos}
                 onActualizar={(f) => setDatos((d) => (d ? f(d) : d))}
-                cuenta={nubeActiva ? { email: usuario?.email ?? null, estado: estadoNube, saliendo: salida === 'guardando', onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: () => salir(true) } : null}
+                cuenta={nubeActiva ? { uid: usuario?.id ?? null, email: usuario?.email ?? null, estado: estadoNube, saliendo: salida === 'guardando', onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: borrarMiCuenta } : null}
                 onPerfil={guardarPerfil}
                 onPeso={(kg) =>
                   setDatos({ ...datos, pesos: conPeso(datos, kg), perfil: datos.perfil ? { ...datos.perfil, peso: kg } : null })
@@ -619,7 +628,7 @@ function Forja() {
         <Bienvenida
           conDatos={bienvenida.conDatos}
           onCopia={async () => {
-            const copia = await copiaPreBeta();
+            const copia = await copiaPreBeta(usuario?.id);
             if (copia) await exportarCopia(copia).catch(() => {});
             await marcarBienvenidaVista();
             setBienvenida(null);
@@ -638,7 +647,7 @@ function Forja() {
           si="Seguir con la sesión abierta"
           no="Cerrar y perder lo último"
           onSi={() => setSalida(null)}
-          onNo={() => void salir(false, true)}
+          onNo={() => void salir(true)}
           onAtras={() => setSalida(null)}
         />
       ) : null}
@@ -649,17 +658,18 @@ function Forja() {
           no="No importar"
           onSi={() => {
             setDatosCrudo((d) => (d ? fusionarDatos(d, sinConsentimientoAjeno(importar)) : sinConsentimientoAjeno(importar)));
-            void AsyncStorage.multiRemove([PREGUNTAR_OTRA, OTRA_CUENTA]).catch(() => {});
+            void AsyncStorage.removeItem(PREGUNTAR_OTRA).catch(() => {});
+            void olvidarApartados();
             setImportar(null);
           }}
           onNo={() => {
-            void AsyncStorage.removeItem(PREGUNTAR_OTRA).catch(() => {}); // la copia aparte se queda (Ajustes → FORJA BETA)
+            void AsyncStorage.removeItem(PREGUNTAR_OTRA).catch(() => {}); // los apartados se quedan: se descargan o se borran en Ajustes → FORJA BETA
             setImportar(null);
           }}
           onAtras={() => setImportar(null)} // sin contestar: se vuelve a preguntar la próxima vez
         >
           <Text style={e.resumen}>
-            Este dispositivo tenía datos ({importar.sesiones.length} {importar.sesiones.length === 1 ? 'entreno' : 'entrenos'}, {importar.rutinas.length} {importar.rutinas.length === 1 ? 'rutina' : 'rutinas'}) que no son de esta cuenta. Si son tuyos, impórtalos y se mezclarán con los de tu cuenta sin borrar nada. Si no, déjalos fuera: se guarda una copia aparte en el dispositivo.
+            Este dispositivo tenía datos ({importar.sesiones.length} {importar.sesiones.length === 1 ? 'entreno' : 'entrenos'}, {importar.rutinas.length} {importar.rutinas.length === 1 ? 'rutina' : 'rutinas'}) que no son de esta cuenta. Si son tuyos, impórtalos y se mezclarán con los de tu cuenta sin borrar nada. Si no, déjalos fuera: quedan apartados en este dispositivo y se pueden descargar o borrar en Ajustes.
           </Text>
         </Dialogo>
       ) : null}

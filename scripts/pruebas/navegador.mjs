@@ -69,7 +69,21 @@ async function pestana(puerto, objetivo, nombre) {
     conSesion: (sesion, datos, { caducada = false, ...otras } = {}) => d.preparar({ 'sb-127-auth-token': { ...sesion, expires_at: Math.floor(Date.now() / 1000) + (caducada ? -600 : 3000) }, 'mi-gym:v1': datos, 'mi-gym:dueno': sesion.user.id, ...otras }),
     clic: async (t, i = 0, aria = false) => {
       if ((await hasta(() => js(`!!(${donde(t, i, aria)})`), 6000)) === null) throw new Error(`no encuentro «${t}»`);
-      const [x, y] = await js(`(() => { const e = ${donde(t, i, aria)}; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      // Se toca cuando ha dejado de moverse: tocar la pestaña ya abierta, por ejemplo, sube la página poco a poco.
+      const [x, y] = await js(`(async () => {
+        let antes = null;
+        for (let n = 0; n < 40; n++) {
+          const e = ${donde(t, i, aria)};
+          if (e) {
+            e.scrollIntoView({ block: 'center' });
+            const r = e.getBoundingClientRect(), ahora = [r.x + r.width / 2, r.y + r.height / 2];
+            if (antes && Math.abs(antes[0] - ahora[0]) < 1 && Math.abs(antes[1] - ahora[1]) < 1) return ahora;
+            antes = ahora;
+          }
+          await new Promise((l) => setTimeout(l, 60));
+        }
+        return antes ?? [0, 0];
+      })()`);
       for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       await espera(500);
     },

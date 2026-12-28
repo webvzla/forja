@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # los paquetes de npm que se instalan después no necesitan ver la credencial de Git
       - uses: actions/setup-node@v4
         with:
           node-version: 22
