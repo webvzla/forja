@@ -22,6 +22,24 @@ export function elegirArchivo(accept: string): Promise<File | null> {
   });
 }
 
+// En Android la ventana encoge al salir el teclado, y el campo que se toca puede quedar cortado bajo la barra del descanso o la de las
+// pestañas: se vuelve a poner a la vista. En iPhone la ventana no cambia de tamaño y de esto se encarga Safari.
+export function campoALaVista(): () => void {
+  let pausa: ReturnType<typeof setTimeout> | undefined;
+  const alCambiar = () => {
+    clearTimeout(pausa);
+    pausa = setTimeout(() => {
+      const e = document.activeElement;
+      if (e && /^(INPUT|TEXTAREA)$/.test(e.tagName)) e.scrollIntoView({ block: 'nearest' });
+    }, 100);
+  };
+  window.addEventListener('resize', alCambiar);
+  return () => {
+    clearTimeout(pausa);
+    window.removeEventListener('resize', alCambiar);
+  };
+}
+
 function cargarTesseract(): Promise<any> {
   const w = window as any;
   if (w.Tesseract) return Promise.resolve(w.Tesseract);

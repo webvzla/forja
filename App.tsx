@@ -37,7 +37,7 @@ import { Icono, NombreIcono } from './src/Iconos';
 import { useAtras } from './src/atras';
 import { Bienvenida, BannerVersion } from './src/Beta';
 import { EstadoVersion, comprobarVersion } from './src/version';
-import { exportarCopia } from './src/web';
+import { campoALaVista, exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
 // Datos de este dispositivo que eran de otra cuenta: se guardan aparte y se pregunta hasta que se conteste.
@@ -222,6 +222,8 @@ function Forja() {
     }
     return () => sub?.data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => (Platform.OS === 'web' ? campoALaVista() : undefined), []);
 
   // Bienvenida a la beta (una sola vez por dispositivo) y aviso de «hay una versión nueva» (solo en la web publicada).
   const hayDatos0 = datos !== null;
