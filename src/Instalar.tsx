@@ -67,8 +67,8 @@ export function Instalar({ conCuenta, onCopia }: { conCuenta: boolean; onCopia: 
       </View>
       {guia ? (
         <Dialogo titulo="Instalar en iPhone" si="Entendido" onSi={() => setGuia(false)}>
-          <Text style={e.paso}>1. Pulsa el botón Compartir (el cuadrado con la flecha hacia arriba ⬆️). En Safari está abajo; en Chrome, arriba a la derecha.</Text>
-          <Text style={e.paso}>2. Baja y elige «Añadir a pantalla de inicio».</Text>
+          <Text style={e.paso}>1. Pulsa el botón Compartir (el cuadrado con la flecha hacia arriba ⬆️). En Safari está abajo; si no lo ves, abre antes el menú de esa barra (••• o ≡). En Chrome, arriba a la derecha.</Text>
+          <Text style={e.paso}>2. Baja y elige «Añadir a pantalla de inicio». Si no sale, toca antes «Ver más».</Text>
           <Text style={e.paso}>3. Pulsa «Añadir». Forja aparecerá con su icono junto al resto de tus apps.</Text>
           <Text style={e.paso}>
             {conCuenta

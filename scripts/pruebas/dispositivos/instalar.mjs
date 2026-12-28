@@ -41,6 +41,9 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
     nota('tras «Más»:', await nuevas());
     await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000);
   }
+  // La hoja de compartir puede tardar en salir; si no sale, se pide otra vez.
+  const hoja = `label IN {'Copiar', 'Copy', 'Ver más', 'View More'} AND visible == 1`;
+  if (!(await m.nativo(hoja, 8000))) { await pulsar('mas', boton(['Más', 'More', 'Menú de página', 'Page Menu']), 2000); await pulsar('compartir', `label IN {'Compartir', 'Share', 'Compartir…', 'Share…'} AND visible == 1`, 4000); await m.nativo(hoja, 8000); }
   nota('en el menú de compartir:', await nuevas());
   const anadir = `label IN {'Añadir a pantalla de inicio', 'Agregar a inicio', 'Añadir a la pantalla de inicio', 'Add to Home Screen'} AND visible == 1`;
   let ok = await pulsar('anadir-a-inicio', anadir, 3000);

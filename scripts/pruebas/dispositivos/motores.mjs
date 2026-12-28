@@ -57,7 +57,8 @@ async function iphone(salida) {
     escala: 1,
     origen: (o) => { if (o) origen = o; return origen; },
     tocar: (x, y) => d.tocarPantalla(x + origen.x, y + origen.y),
-    tocarPantalla: async (x, y) => { await post('/wda/tap', { x, y }); },
+    // El simulador se queda a veces sin contestar al primer toque: se repite una vez, no más.
+    tocarPantalla: async (x, y) => { await post('/wda/tap', { x, y }).catch(async (e) => { if (!/stale element|timed out/.test(e.message)) throw e; console.log('    · el simulador no contestó a un toque: se repite'); await espera(2000); await post('/wda/tap', { x, y }); }); },
     arrastrar: async (x1, y1, x2, y2, segundos = 0.2) => { await post('/wda/dragfromtoforduration', { fromX: x1, fromY: y1, toX: x2, toY: y2, duration: segundos }); },
     teclear: async (texto) => { await post('/wda/keys', { value: [...texto] }); },
     foto: async (f) => { simctl('io', id, 'screenshot', `${salida}/${f}.png`); try { orden('sips', ['-Z', '1100', `${salida}/${f}.png`], { stdio: 'ignore' }); } catch { /* se queda grande */ } },
