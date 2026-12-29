@@ -195,12 +195,15 @@ export function hablar(texto: string) {
   if (Platform.OS !== 'web') return;
   const s = (window as any).speechSynthesis;
   if (!s) return;
-  try {
-    s.cancel();
-    const u = new (window as any).SpeechSynthesisUtterance(texto);
-    u.lang = 'es-ES';
-    u.rate = 1.05;
-    s.speak(u);
-  } catch {}
+  // La primera frase puede dejar la página parada hasta que el sistema prepara la voz: antes se pinta el cambio y se guarda la serie.
+  setTimeout(() => {
+    try {
+      if (s.speaking || s.pending) s.cancel();
+      const u = new (window as any).SpeechSynthesisUtterance(texto);
+      u.lang = 'es-ES';
+      u.rate = 1.05;
+      s.speak(u);
+    } catch {}
+  }, 60);
 }
 export const hayVoz = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!(window as any).speechSynthesis;

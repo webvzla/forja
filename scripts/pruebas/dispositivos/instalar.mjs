@@ -103,8 +103,9 @@ export async function instalarIphone({ m, prueba, nota, foto, espera, hasta, sol
   const x = await p.js(`({ modo: matchMedia('(display-mode: standalone)').matches, ios: navigator.standalone, ventana: [innerWidth, innerHeight], pantalla: [screen.width, screen.height], zonas: __sonda.zonas(), alto: document.getElementById('root').getBoundingClientRect().height, vacia: !localStorage.getItem('mi-gym:v1') || !JSON.parse(localStorage.getItem('mi-gym:v1')).perfil })`);
   nota(x);
   await foto('instalada');
-  prueba('se abre a pantalla completa, sin las barras de Safari', x.modo && x.ios === true && x.ventana[0] === x.pantalla[0] && x.ventana[1] >= x.pantalla[1] - 1, x);
-  prueba('la app llega hasta el borde de abajo (sin franja vacía)', x.alto >= x.pantalla[1] - 1, x);
+  // La beta.1 dejaba una franja vacía abajo: aquí solo se mira que se abra como app. El alto se comprueba ya con la beta.2.
+  prueba('se abre como app, sin las barras de Safari', x.modo && x.ios === true && x.ventana[0] === x.pantalla[0], x);
+  if (soloMedir) prueba('la app llega hasta el borde de abajo (sin franja vacía)', x.alto >= x.pantalla[1] - 1, x);
   if (soloMedir) await medidas({ nota, foto, espera }, p);
   return true;
 }

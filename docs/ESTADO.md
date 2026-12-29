@@ -54,9 +54,9 @@ El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari 
 | Android 16, Chrome 134 | 205 bien, 2 mal | Los dos eran la copia sin conexión, que no se renovaba. Corregido y repetido: pasa |
 | Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo (corregido, pasa), y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
 | iPhone 18 Pro, iOS 27 | 92 bien, 6 mal | El simulador se colgó a mitad: repetir |
-| iPhone SE, iOS 18 | 258 bien, 11 mal | Instalada queda una franja vacía de 20 px abajo: se está midiendo el arreglo. Los demás salen de un solo toque perdido en Safari, que dejó abierta la bienvenida; instalada, todo pasa |
-| iPhone 17, iOS 26 | 197 bien, 4 mal | Repetir la instalación y la recarga sin conexión: se cortaron a medias. Lo de «se desplaza en horizontal» parece la medida, no la app |
-| Safari de Mac | 158 bien, 3 mal | Leer un ticket (en iPhone y Android sí funciona) y reducir una foto JPEG (ahora prueba con PNG): repetir |
+| iPhone SE, iOS 18 | 258 bien, 11 mal | Instalada quedaba una franja vacía de 20 px abajo: medido y corregido en `public/index.html`, falta repetir la pasada. Los demás salen de un solo toque perdido en Safari, que dejó abierta la bienvenida; instalada, todo pasa |
+| iPhone 17, iOS 26 | 197 bien, 4 mal | Repetir la instalación (la prueba tocaba la fila de al lado, corregido) y la recarga sin conexión. Lo de «se desplaza en horizontal» parece la medida, no la app |
+| Safari de Mac | 158 bien, 3 mal | Leer un ticket y reducir una foto. El lector carga bien; lo que falla es convertir la imagen (`toBlob` devuelve vacío en JPG y en PNG). Se está mirando si es del Mac virtual de GitHub: en iPhone y Android funciona |
 
 Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido dos veces):
 
