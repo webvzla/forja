@@ -162,7 +162,6 @@ export function FichaEjercicio({ nombre, onCerrar }: { nombre: string; onCerrar:
 
   return (
     <Pantalla
-      sobretitulo="FORJA ACADEMY"
       titulo={ficha?.nombre ?? actual}
       cerrar="Cerrar y volver al entreno"
       onCerrar={onCerrar}

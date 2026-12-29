@@ -267,7 +267,7 @@ export function Opiniones({ d, onCerrar }: { d: Datos; onCerrar: () => void }) {
 const e = StyleSheet.create({
   pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
   nota: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
-  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   casilla: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   caja: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.oro, alignItems: 'center', justifyContent: 'center' },

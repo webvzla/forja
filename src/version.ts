@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.3';
+export const VERSION = '1.0.0-beta.4';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -12,6 +12,18 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
+  {
+    version: '1.0.0-beta.4',
+    fecha: '2026-12-29',
+    titulo: 'Forja tu día',
+    cambios: [
+      { tipo: 'nuevo', texto: 'La mancuerna del día: en Coach ves de un vistazo tu entreno, tu proteína y tu agua. Cada disco se enciende con lo que apuntas y, si cumples los tres, has forjado el día.' },
+      { tipo: 'nuevo', texto: 'Aspecto nuevo en toda la app: fondo negro, cifras grandes y tarjetas más limpias. Tus temas y tu tamaño de letra siguen igual.' },
+      { tipo: 'mejora', texto: 'En el entreno, los kilos, las repeticiones y la cuenta del descanso se leen desde más lejos.' },
+      { tipo: 'mejora', texto: 'En Rutinas, el botón de color es el del entreno que toca hoy.' },
+      { tipo: 'arreglo', texto: 'Ya no sale un borde azul alrededor de los botones al abrirse un aviso en el iPhone.' },
+    ],
+  },
   {
     version: '1.0.0-beta.3',
     fecha: '2026-12-29',

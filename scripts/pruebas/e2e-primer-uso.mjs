@@ -41,7 +41,7 @@ async function abrir() {
   await cmd('Emulation.setDeviceMetricsOverride', { width: 400, height: 900, deviceScaleFactor: 1, mobile: true });
   const js = async (e) => (await cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
   const d = {
-    errores, js,
+    errores, js, cmd,
     ir: async (esperaMs = 4000) => { await cmd('Page.navigate', { url: WEB }); await espera(esperaMs); },
     esperar: async (patron, max = 90000) => { const t0 = Date.now(); while (Date.now() - t0 < max) { if (patron.test(await js('document.body.innerText'))) return true; await espera(1000); } return false; },
     texto: () => js('document.body.innerText'),
@@ -94,6 +94,16 @@ try {
   prueba('la dificultad aparece como Suave, sin insistir en que no la has elegido', /Suave/.test(t) && !/Aún no la has elegido/.test(t));
   prueba('sin datos, la sugerencia dice que aún no puede recomendar nada', /Necesito al menos 3 semanas completas/.test(t));
 
+  const mancuerna = () => A.js(`document.querySelector('[role="img"][aria-label^="Tu día"]')?.getAttribute('aria-label') ?? ''`);
+  // En la semana hay días sin entreno en el plan: según el día en que se pase la prueba, hoy toca o se descansa.
+  prueba('la mancuerna del día empieza fría, con las metas de tu plan', /^Tu día\. Entreno: (0 de \d+ series|hoy descansas)\. Proteína: 0 de \d+ gramos\. Agua: 0 de [\d,]+ litros\.$/.test(await mancuerna()), await mancuerna());
+  prueba('la letra de cifras y titulares se carga desde la propia app', await A.js(`document.fonts.load('800 40px "Big Shoulders Display"').then((x) => x.length === 1)`));
+  const marco = () => A.js(`getComputedStyle(document.activeElement).outlineStyle`);
+  await A.js(`(document.querySelector('[aria-label="Ajustes y apariencia"]').focus({ focusVisible: true }), 1)`);
+  prueba('un botón enfocado sin teclado no lleva marco', (await marco()) === 'none', await marco());
+  for (const type of ['keyDown', 'keyUp']) await A.cmd('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  prueba('al moverse con el teclado, el marco de foco sí se ve', (await marco()) === 'solid', await marco());
+
   console.log('Primer entreno');
   await A.clic('Empezar', 0);
   if (await A.visible('Empezar')) await A.clic('Empezar', -1); // «¿Cómo estás hoy?»
@@ -140,6 +150,12 @@ try {
   prueba('XP: un entreno = 10 XP (la fórmula de ARENA), nivel FORJA sigue en Chispa 1', /10 XP · faltan 40/.test(t) && /Chispa · Nivel 1/.test(t), t.match(/[\d.]+ XP[^\n]*/)?.[0]);
   prueba('la sugerencia sigue sin datos (no se inventa nada con un solo entreno)', /Necesito al menos 3 semanas completas/.test(t));
   prueba('la misión «Entrenar hoy» se marca hecha sola', /Entreno guardado\. ¡Buen trabajo!/.test(t));
+  prueba('la mancuerna del día cuenta la serie hecha', /Entreno: 1 (de \d+ series|serie)\./.test(await mancuerna()), await mancuerna());
+  await A.js(`(document.querySelector('[aria-label$="Apuntar en Comida"]').click(), 1)`);
+  prueba('tocar Proteína o Agua lleva a Comida', await A.esperar(/Comida de hoy/, 3000));
+  await A.clic('+ 250 ml');
+  await A.clic('Coach', -1);
+  prueba('y al volver, el agua apuntada ya está en la mancuerna', /Agua: 0,25 de /.test(await mancuerna()), await mancuerna());
 
   console.log('Progreso, ARENA y perfil');
   await A.clic('Progreso', -1);

@@ -310,7 +310,7 @@ async function uso(p, donde) {
   await espera(600);
   await p.clic('🌙 Oscuro');
   await p.clic('Aplicar cambios', 0, false, { recarga: true });
-  prueba('y vuelve al oscuro', await p.ve(/Tu coach/, 20000) && (await p.js('getComputedStyle(document.body).backgroundColor')) === 'rgb(14, 15, 19)');
+  prueba('y vuelve al oscuro', await p.ve(/Tu coach/, 20000) && (await p.js('getComputedStyle(document.body).backgroundColor')) === 'rgb(0, 0, 0)');
 
   await copias(p, donde);
   await academia(p, donde);

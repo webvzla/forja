@@ -3,8 +3,16 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, Vibration } from 'react-native';
 
 import { useAtras } from './atras';
-import { c, radio, tam } from './tema';
-export { c, tam };
+import { c, radio, rotulo, tam } from './tema';
+export { c, rotulo, tam };
+
+// Marco de foco con el color del tema, y solo para quien se mueve con el teclado (public/index.html).
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const raiz = document.documentElement;
+  raiz.style.setProperty('--acento', c.oro);
+  document.addEventListener('keydown', (ev) => ev.key === 'Tab' && raiz.classList.add('teclado'), true);
+  document.addEventListener('pointerdown', () => raiz.classList.remove('teclado'), true);
+}
 
 // react-native-web no traduce `accessibilityState`: sin `aria-…`, VoiceOver y TalkBack no dicen qué opción está elegida. Para
 // casillas y opciones se usa `aria-checked`, para pestañas `aria-selected` y para botones que se quedan marcados, esto:
@@ -35,14 +43,13 @@ export const Encabezado = ({ children, nivel = 2, estilo }: { children: ReactNod
 );
 
 // Pantalla completa que se abre encima (Ajustes, Novedades, Academy…): título, ✕ y todo por debajo de la hora del iPhone.
-export function Pantalla(p: { titulo: string; cerrar: string; onCerrar: () => void; children: ReactNode; sobretitulo?: string; boton?: ReactNode }) {
+export function Pantalla(p: { titulo: string; cerrar: string; onCerrar: () => void; children: ReactNode; boton?: ReactNode }) {
   useAtras(p.onCerrar);
   return (
     <Modal animationType="slide" visible onRequestClose={p.onCerrar} aria-label={p.titulo}>
       <SafeAreaView style={e.pantalla}>
         <View style={e.cabecera}>
           <View style={{ flex: 1 }}>
-            {p.sobretitulo ? <Text style={e.sobretitulo}>{p.sobretitulo}</Text> : null}
             <Encabezado nivel={1} estilo={e.pantallaTitulo}>{p.titulo}</Encabezado>
           </View>
           {p.boton}
@@ -154,7 +161,7 @@ export function Barra(p: { valor: number; max: number; color?: string; alto?: nu
       aria-valuemax={p.max}
       aria-valuenow={Math.min(p.valor, p.max)}
     >
-      <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: radio.pildora, backgroundColor: p.color ?? c.oro }} />
+      <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: p.color ?? c.oro }} />
     </View>
   );
 }
@@ -305,28 +312,27 @@ const e = StyleSheet.create({
     minWidth: 0,
     fontSize: Math.max(16, tam(16)), // con menos de 16, Safari amplía la pantalla al tocar el campo
   },
-  titulo: { color: c.texto, fontSize: tam(32), fontWeight: '900', letterSpacing: -0.5 },
-  tarjeta: { backgroundColor: c.tarjeta, borderRadius: radio.l, padding: 16, gap: 10, borderWidth: c.oscuro ? 0 : 1, borderColor: c.borde },
-  seccion: { color: c.texto, fontSize: tam(20), fontWeight: '900', marginTop: 6 },
+  titulo: { ...rotulo(42), color: c.texto },
+  tarjeta: { backgroundColor: c.tarjeta, borderRadius: 22, padding: 18, gap: 12, borderWidth: c.oscuro ? 0 : 1, borderColor: c.borde },
+  seccion: { ...rotulo(28), color: c.texto, marginTop: 12 },
   chip: { paddingHorizontal: 14, minHeight: 44, borderRadius: radio.pildora, justifyContent: 'center', backgroundColor: c.campo },
   chipTexto: { color: c.texto, fontSize: tam(14), fontWeight: '700' },
   segmentos: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: c.campo, borderRadius: radio.m, padding: 4, gap: 4 },
   segmento: { flexGrow: 1, flexBasis: 'auto', minHeight: 44, borderRadius: radio.s, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   segmentoTexto: { color: c.suave, fontSize: tam(15), fontWeight: '800', textAlign: 'center' },
-  barra: { width: '100%', backgroundColor: c.campo, borderRadius: radio.pildora, overflow: 'hidden' },
+  barra: { width: '100%', backgroundColor: c.campo, borderRadius: 3, overflow: 'hidden' }, // lo que mide es metal: esquinas vivas
   vacio: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 12 },
-  vacioTitulo: { color: c.texto, fontSize: tam(18), fontWeight: '900', textAlign: 'center' },
+  vacioTitulo: { ...rotulo(26), color: c.texto, textAlign: 'center' },
   vacioTexto: { color: c.suave, fontSize: tam(15), lineHeight: tam(21), textAlign: 'center' },
   aviso: { borderWidth: 1, borderRadius: radio.m, padding: 12, backgroundColor: c.campo },
   pantalla: { flex: 1, backgroundColor: c.fondo },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  pantallaTitulo: { color: c.texto, fontSize: tam(28), fontWeight: '900', letterSpacing: -0.4 },
-  sobretitulo: { color: c.oro, fontSize: tam(12), fontWeight: '900', letterSpacing: 3 },
+  pantallaTitulo: { ...rotulo(36), color: c.texto },
   redondo: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
   redondoTexto: { color: c.texto, fontSize: tam(20), fontWeight: '900' },
   velo: { flex: 1, justifyContent: 'center', padding: 16 },
   dialogo: { backgroundColor: c.tarjeta, borderRadius: 24, padding: 22, gap: 10, maxWidth: 440, maxHeight: '100%', width: '100%', alignSelf: 'center' },
   dialogoCuerpo: { flexGrow: 0, flexShrink: 1 },
-  dialogoTitulo: { color: c.texto, fontSize: tam(22), fontWeight: '900' },
+  dialogoTitulo: { ...rotulo(28), color: c.texto },
   dialogoMensaje: { color: c.suave, fontSize: tam(16), lineHeight: tam(22) },
 });

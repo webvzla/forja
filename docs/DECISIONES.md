@@ -2,6 +2,17 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-29 · Aspecto de la beta.4: la mancuerna del día
+
+El titular pidió que FORJA recordara a la app Fitness de Apple, con apariencia propia. Se toma la idea (el día de un vistazo, cifras grandes, fondo negro) y no sus formas: nada de anillos.
+
+- **El progreso del día es una mancuerna** (`Mancuerna.tsx`), la del icono de FORJA. Cada pareja de discos es una meta: entreno (series de hoy), proteína y agua. Se llena solo con lo apuntado (`dia.ts`, con sus pruebas). En día de descanso el disco grande no pide nada; en día ligero o de descarga, hecho es hecho.
+- **Lo que mide es metal, lo que se toca es redondo.** Barras, gráficas y discos llevan esquinas vivas; botones y chips, redondas.
+- **Un color por meta en toda la app**: acento del tema para entrenar, brasa para la proteína y azul para el agua. Si el tema ya es de ese tono, se usa otro. `tema.test.mjs` comprueba que se leen y no se repiten en ningún tema.
+- **Letra Big Shoulders para cifras y titulares** (`rotulo(…)` en `tema.ts`, nunca por debajo de 20 px). Pesa 15 KB, va dentro de la app y funciona sin conexión. No tiene cifras de ancho fijo: la cuenta del descanso pone cada una en su hueco.
+- **Sin rótulos en mayúsculas ni emojis en los títulos.** Los emojis siguen en misiones, logros y botones.
+- **El marco de foco solo sale con el teclado** (`.teclado` en `index.html`): el iPhone pintaba uno azul en el primer botón de cada aviso.
+
 ## 2026-12-27 · Precisión de los cálculos
 
 Se ha vuelto a calcular todo a partir de las fórmulas publicadas, sin usar el código de la app (`scripts/pruebas/precision.test.mjs`). Las reglas de la beta.2 salen bien salvo dos, que se corrigen:

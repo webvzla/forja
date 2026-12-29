@@ -10,7 +10,7 @@ import { AVISO_GENERAL, DIFICULTADES, Direccion, EXPLICA_DIFICULTAD, NOMBRE_DIFI
 import { reajustarPlan } from './reglas';
 import { useAtras } from './atras';
 import { radio } from './tema';
-import { Encabezado, Pildora, Tarjeta, c, elegido, sobreElBorde, tam } from './ui';
+import { Encabezado, Pildora, Tarjeta, c, elegido, rotulo, sobreElBorde, tam } from './ui';
 
 type Actualizar = (f: (d: Datos) => Datos) => void;
 
@@ -328,9 +328,9 @@ export function ResumenSensaciones({ d }: { d: Datos }) {
 const e = StyleSheet.create({
   velo: { flex: 1, backgroundColor: c.velo, justifyContent: 'flex-end' },
   hoja: { backgroundColor: c.tarjeta, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: sobreElBorde(20), gap: 12, maxHeight: '88%', width: '100%', maxWidth: 520, alignSelf: 'center' },
-  titulo: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
-  grande: { color: c.texto, fontSize: tam(22), fontWeight: '900' },
-  etiqueta: { color: c.suave, fontSize: tam(13), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  titulo: { ...rotulo(32), color: c.texto },
+  grande: { ...rotulo(26), color: c.texto },
+  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '700' },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18), fontWeight: '600' },
   actual: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.campo, borderRadius: radio.m, padding: 14 },

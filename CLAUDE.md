@@ -41,7 +41,8 @@ Antes de dar algo por hecho, pasa las cuatro primeras. `pruebas:web` deja regist
 | `src/reglas.ts`, `adaptacion.ts`, `niveles.ts` | Plan, pesos sugeridos, calorías, dificultad |
 | `src/xp.ts`, `atributos.ts`, `misiones.ts`, `competicion.ts` | Nivel FORJA, misiones y puntos |
 | `src/servidorArena.ts`, `ArenaNube.tsx` | Arena con el servidor (los puntos los calcula la base de datos) |
-| `src/ui.tsx`, `Iconos.tsx`, `Avisos.tsx`, `atras.ts`, `tema.ts` | Piezas comunes: botones, `Pantalla`, `Dialogo`, `avisar(…)`, botón «atrás», colores |
+| `src/Mancuerna.tsx`, `dia.ts` | La mancuerna del día (Coach): dibujo y cálculo de las tres metas |
+| `src/ui.tsx`, `Iconos.tsx`, `Avisos.tsx`, `atras.ts`, `tema.ts` | Piezas comunes: botones, `Pantalla`, `Dialogo`, `avisar(…)`, botón «atrás», colores y letra de cifras (`rotulo`) |
 | `src/Coach.tsx`, `Hoy.tsx`, `Entreno.tsx`, `Rutinas.tsx`, `Comida.tsx`, `Cocina.tsx`, `Progreso.tsx` | Pantallas |
 | `scripts/pwa.mjs` | Tras compilar: service worker, `version.json` y política de seguridad de la página |
 | `scripts/pruebas/` | Unitarias (`*.test.mjs`) y navegador (`e2e-*.mjs`, con `navegador.mjs` para las nuevas) |

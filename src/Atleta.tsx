@@ -10,7 +10,7 @@ import { REGLAS_PUNTOS } from './competicion';
 import { Datos, dificultadDe } from './datos';
 import { NOMBRE_DIFICULTAD } from './niveles';
 import { EstadoMision, IdMision, Mision, marcarMision, misionesHoy } from './misiones';
-import { Barra, Insignia, Pantalla, Pildora, Seccion, Tarjeta, c, tam } from './ui';
+import { Barra, Insignia, Pantalla, Pildora, Seccion, Tarjeta, c, rotulo, tam } from './ui';
 import { Tramo, TITULOS, XP_NOTA_ARENA, calcularXp, progresoNivel } from './xp';
 
 const NOMBRE_NIVEL = { principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado' } as const;
@@ -117,16 +117,16 @@ export function TarjetaAtleta({ d, onActualizar, misiones }: { d: Datos; onActua
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`Tu nivel: ${nivel.titulo}, nivel ${nivel.nivel}. Abrir perfil de atleta`} onPress={() => setAbierto(true)}>
-        <Tarjeta destacada>
+        <Tarjeta>
           <View style={e.resumen}>
-            <Emblema tramo={nivel.tramo} tamano={72} />
+            <Emblema tramo={nivel.tramo} tamano={84} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={e.sub}>Nivel FORJA</Text>
               <Text style={e.grande}>{nivel.titulo} · Nivel {nivel.nivel}</Text>
               <Barra valor={nivel.fraccion} max={1} alto={8} etiqueta="Progreso hacia el siguiente nivel" />
-              <Text style={e.sub}>{est ? `${miles(est.xp)} XP · faltan ${miles(nivel.faltan)} para el nivel ${nivel.nivel + 1}` : 'Registra tu primer entreno para empezar a ganar XP.'}</Text>
             </View>
           </View>
+          <Text style={e.sub}>{est ? `${miles(est.xp)} XP · faltan ${miles(nivel.faltan)} para el nivel ${nivel.nivel + 1}` : 'Registra tu primer entreno para empezar a ganar XP.'}</Text>
           <Text style={e.enlace}>Ver perfil de atleta ›</Text>
         </Tarjeta>
       </Pressable>
@@ -150,7 +150,7 @@ function BarrasXp({ semanas }: { semanas: { lunes: string; puntos: number; actua
       {semanas.map((s) => (
         <View key={s.lunes} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 3 }}>
           <Text style={[e.mini, { color: s.actual ? c.oro : c.suave }]}>{s.puntos}</Text>
-          <View style={{ width: '70%', height: Math.max(4, (s.puntos / max) * alto), borderRadius: 6, backgroundColor: s.actual ? c.oro : c.nivel2 }} />
+          <View style={{ width: '70%', height: Math.max(4, (s.puntos / max) * alto), borderRadius: 3, backgroundColor: s.actual ? c.oro : c.nivel2 }} />
         </View>
       ))}
     </View>
@@ -191,7 +191,7 @@ export function PerfilAtleta({ d, onActualizar, onCerrar }: { d: Datos; onActual
   return (
     <Pantalla titulo="Perfil de atleta" cerrar="Cerrar perfil de atleta" onCerrar={onCerrar}>
       <ScrollView contentContainerStyle={e.pagina}>
-        <Tarjeta destacada>
+        <Tarjeta>
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Emblema tramo={nivel.tramo} tamano={140} />
             <Text style={e.titulo}>{nivel.titulo}</Text>
@@ -269,18 +269,18 @@ export function PerfilAtleta({ d, onActualizar, onCerrar }: { d: Datos; onActual
 }
 
 const e = StyleSheet.create({
-  titulo: { color: c.texto, fontSize: tam(28), fontWeight: '900' },
+  titulo: { ...rotulo(44), color: c.texto },
   pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   aviso: { color: c.suave, fontSize: tam(13), lineHeight: tam(19), backgroundColor: c.campo, borderRadius: 12, padding: 10 },
-  grande: { color: c.texto, fontSize: tam(20), fontWeight: '900' },
+  grande: { ...rotulo(26), color: c.texto },
   enlace: { color: c.oro, fontSize: tam(15), fontWeight: '800' },
   resumen: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   mision: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   misionTitulo: { color: c.texto, fontSize: tam(16), fontWeight: '800' },
   acciones: { flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' },
   atributo: { color: c.texto, fontSize: tam(16), fontWeight: '800' },
-  atributoValor: { color: c.oro, fontSize: tam(18), fontWeight: '900' },
+  atributoValor: { ...rotulo(26), color: c.oro },
   mini: { fontSize: tam(11), fontWeight: '800' },
-  etiqueta: { color: c.suave, fontSize: tam(13), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '700' },
 });

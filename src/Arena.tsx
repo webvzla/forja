@@ -14,7 +14,7 @@ import {
 import { ArenaNube } from './ArenaNube';
 import { misLogros } from './servidorArena';
 import { TarjetaAtleta } from './Atleta';
-import { Aviso, Avatar, Barra, Campo, Chip, Dialogo, Insignia, Pildora, Seccion, Segmentos, Tarjeta, Titulo, Vacio, c, tam } from './ui';
+import { Aviso, Avatar, Barra, Campo, Chip, Dialogo, Insignia, Pildora, Seccion, Segmentos, Tarjeta, Titulo, Vacio, c, rotulo, tam } from './ui';
 import { compartirTexto } from './web';
 import { textoInvitacion, textoRecomendar } from './invitaciones';
 
@@ -42,10 +42,7 @@ export function Arena(p: PropsArena) {
 
   return (
     <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
-      <View style={e.cabecera}>
-        <Text style={e.marca}>FORJA</Text>
-        <Titulo>Arena</Titulo>
-      </View>
+      <Titulo>Arena</Titulo>
       {DEMO ? <Aviso tipo="info" texto="Modo demostración: los amigos, rankings y retos son ficticios. Tus propios entrenos sí cuentan." /> : null}
       <Segmentos<Pestana>
         etiqueta="Secciones de Arena"
@@ -197,7 +194,7 @@ function Ranking({ d, estado, apodo }: { d: Datos; estado: EstadoDemo; apodo: st
         </Pressable>
       </Tarjeta>
 
-      <Seccion>📈 Tu historial</Seccion>
+      <Seccion>Tu historial</Seccion>
       <Tarjeta>
         <Text style={e.sub}>Estás {yo}º de {filas.length} {periodo === 'semana' ? 'esta semana' : 'este mes'}. Tu puesto en las últimas 8 semanas:</Text>
         <Historial puntos={historial} />
@@ -325,7 +322,7 @@ function Amigos(p: { d: Datos; estado: EstadoDemo; prefs: PreferenciasArena; onE
 
       {estado.recibidas.length ? (
         <>
-          <Seccion>📨 Solicitudes ({estado.recibidas.length})</Seccion>
+          <Seccion>Solicitudes ({estado.recibidas.length})</Seccion>
           <Tarjeta>
             {estado.recibidas.map(porId).map((x) => (
               <View key={x.id} style={e.fila}>
@@ -344,7 +341,7 @@ function Amigos(p: { d: Datos; estado: EstadoDemo; prefs: PreferenciasArena; onE
         </>
       ) : null}
 
-      <Seccion>👥 Tus amigos ({amigos.length})</Seccion>
+      <Seccion>Tus amigos ({amigos.length})</Seccion>
       <Tarjeta>
         {amigos.length ? (
           amigos.map((x) => (
@@ -362,7 +359,7 @@ function Amigos(p: { d: Datos; estado: EstadoDemo; prefs: PreferenciasArena; onE
         )}
       </Tarjeta>
 
-      <Seccion>🔒 Tu privacidad</Seccion>
+      <Seccion>Tu privacidad</Seccion>
       <Tarjeta>
         <Text style={e.etiqueta}>Tu apodo en Arena</Text>
         <Campo accessibilityLabel="Tu apodo en Arena" maxLength={20} value={prefs.apodo} onChangeText={(apodo) => p.onPrefs({ apodo })} />
@@ -511,13 +508,13 @@ function RetosArena(p: { d: Datos; estado: EstadoDemo; onEstado: (f: (e: EstadoD
         <Pildora texto="＋ Crear reto" onPress={() => { setCreando(true); setMeta(sugerida(objetivo, dias, modo)); }} />
       )}
 
-      <Seccion>🎯 En marcha ({activos.length})</Seccion>
+      <Seccion>En marcha ({activos.length})</Seccion>
       {activos.length ? activos.map((r) => <TarjetaReto key={r.id} reto={r} d={p.d} nombres={nombres} />) : (
         <Tarjeta><Vacio icono="🎯" titulo="Ningún reto en marcha" texto="Crea uno de 7, 14 o 30 días e invita a tus amigos." /></Tarjeta>
       )}
       {pasados.length ? (
         <>
-          <Seccion>🏁 Terminados</Seccion>
+          <Seccion>Terminados</Seccion>
           {pasados.map((r) => <TarjetaReto key={r.id} reto={r} d={p.d} nombres={nombres} />)}
         </>
       ) : null}
@@ -567,12 +564,10 @@ function Logros({ d, completados: demo, conCuenta, onActualizar }: { d: Datos; c
 
 export const e = StyleSheet.create({
   pagina: { padding: 16, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  cabecera: { gap: 0 },
-  marca: { color: c.oro, fontSize: tam(14), fontWeight: '900', letterSpacing: 4 },
-  titulo: { color: c.texto, fontSize: tam(18), fontWeight: '900' },
+  titulo: { ...rotulo(26), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18) },
-  etiqueta: { color: c.suave, fontSize: tam(13), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '700' },
   enlace: { color: c.oro, fontSize: tam(15), fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   podio: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 4, paddingBottom: 6 },

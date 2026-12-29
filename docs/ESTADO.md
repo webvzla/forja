@@ -4,7 +4,7 @@
 
 ## En una frase
 
-FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2` y después `1.0.0-beta.3`, ambas del 2026-12-29), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
+FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2`, `beta.3` y `beta.4`, todas del 2026-12-29), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -17,9 +17,13 @@ FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2` y despu�
 - **Cuenta y copias**: borrar la cuenta borra también las capturas de las opiniones; el enlace de «cambiar contraseña» lleva siempre a cambiarla; en un dispositivo compartido, cada copia va a nombre de su cuenta; las copias se revisan antes de restaurarlas.
 - **Pruebas**: las de navegador se lanzan con un comando y se pasan solas en GitHub.
 
+## Qué trae la 1.0.0-beta.4
+
+Rediseño: mancuerna del día en Coach, fondo negro, letra de rótulo en cifras y titulares, colores por meta y tarjetas más limpias en todas las pantallas. No cambia ninguna regla de cálculo ni el formato de los datos. Los motivos, en [`DECISIONES.md`](DECISIONES.md). Falta verlo en un iPhone de verdad (Safari), sobre todo la letra y la animación de los discos.
+
 ## La web publicada
 
-Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
+Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
 
 ## Cómo publicar una mejora
 
@@ -37,9 +41,9 @@ Pasadas el 2026-12-29 sobre este código, todas sin fallos:
 | Qué | Comando | Resultado |
 |---|---|---|
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
-| Unitarias | `npm run pruebas` | 306 |
+| Unitarias | `npm run pruebas` | 306 (318 en la beta.4) |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
-| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 458 comprobaciones |
+| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 458 comprobaciones (465 en la beta.4) |
 | De la web publicada a la nueva, de esa a la siguiente (sola) y vuelta atrás | `npm run pruebas:actualizacion` | 15 comprobaciones |
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.

@@ -102,7 +102,7 @@ await pasar({
       prueba('avisa de que hay una versión nueva', await d.ve(/versión nueva/i, 8000));
       await d.clic('Actualizar');
     }
-    const t = await hasta(async () => (await versionEnPantalla(d)) !== cache1 && /HOY · /i.test(await d.texto()), 20000);
+    const t = await hasta(async () => (await versionEnPantalla(d)) !== cache1 && /Tu coach/.test(await d.texto()), 20000);
     prueba(`${sola ? 'se actualiza sola' : 'al tocar «Actualizar» se ve'} la ${V2} sin más pasos`, t !== null, (await d.texto()).slice(0, 200));
     await espera(2000);
     const despues = await d.local();
@@ -112,11 +112,11 @@ await pasar({
     await d.foto('tras-actualizar');
     caido = true; servidor.closeAllConnections();
     await d.recargar();
-    prueba('sin conexión, la nueva abre igual', await d.ve(/HOY · /i, 10000));
+    prueba('sin conexión, la nueva abre igual', await d.ve(/Tu coach/, 10000));
     caido = false; colgado = true;
     await d.js('window.deAntes = true'); // la página de antes sigue a la vista mientras se espera: no cuenta
     void d.recargar();
-    const abierta = async () => { for (const t0 = Date.now(); Date.now() - t0 < 10000; await espera(200)) if (await d.js(`!window.deAntes && /HOY · /i.test(document.body?.innerText ?? '')`)) return true; return false; };
+    const abierta = async () => { for (const t0 = Date.now(); Date.now() - t0 < 10000; await espera(200)) if (await d.js(`!window.deAntes && /Tu coach/.test(document.body?.innerText ?? '')`)) return true; return false; };
     prueba('con una red que no contesta, abre la copia guardada en pocos segundos', await Promise.race([abierta(), espera(10500).then(() => false)]));
     colgado = false; servidor.closeAllConnections();
     await d.apuntarComida('Prueba de la nueva');

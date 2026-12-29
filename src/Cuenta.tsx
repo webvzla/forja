@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import type { User } from '@supabase/supabase-js';
 
 import { mensajeError, sb } from './nube';
-import { Campo, Pildora, Tarjeta, c, tam, Aviso } from './ui';
+import { Campo, Pildora, Tarjeta, c, rotulo, tam, Aviso } from './ui';
 import { EnlacePrivacidad, EnlaceTerminos } from './Privacidad';
 import { EtiquetaBeta } from './Beta';
 import { EDAD_MINIMA, VERSION_TEXTOS } from './legal';
@@ -182,9 +182,9 @@ const e = StyleSheet.create({
   caja: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.oro, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   casillaTexto: { color: c.texto, fontSize: tam(14), lineHeight: tam(20), flex: 1 },
   pagina: { padding: 20, gap: 16, paddingTop: 48, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  marca: { color: c.oro, fontSize: tam(40), fontWeight: '900', letterSpacing: -1 },
+  marca: { ...rotulo(64), color: c.oro },
   lema: { color: c.suave, fontSize: tam(16), lineHeight: tam(22), marginTop: -8 },
-  titulo: { color: c.texto, fontSize: tam(22), fontWeight: '900' },
+  titulo: { ...rotulo(30), color: c.texto },
   msg: { color: c.rojo, fontSize: tam(15), lineHeight: tam(21) },
   fila: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   enlace: { color: c.oro, fontSize: tam(15), fontWeight: '700' },

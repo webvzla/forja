@@ -31,7 +31,7 @@ import { TarjetaAtleta } from './src/Atleta';
 import { ResumenSensaciones, SensacionTrasEntreno } from './src/Dificultad';
 import { calcularXp } from './src/xp';
 import { Rutinas, olvidarBorradorRutina } from './src/Rutinas';
-import { Aviso, Dialogo, Pildora, c, elegido, sobreElBorde, tam } from './src/ui';
+import { Aviso, Dialogo, Pildora, c, elegido, rotulo, sobreElBorde, tam } from './src/ui';
 import { Avisos, avisar } from './src/Avisos';
 import { Icono, NombreIcono } from './src/Iconos';
 import { useAtras } from './src/atras';
@@ -558,6 +558,7 @@ function Forja() {
             {pestana === 'coach' ? (
               <Coach
                 datos={datos}
+                onIr={setPestana}
                 onActualizar={(f) => setDatos((d) => (d ? f(d) : d))}
                 cuenta={nubeActiva ? { uid: usuario?.id ?? null, email: usuario?.email ?? null, estado: estadoNube, saliendo: salida === 'guardando', onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: borrarMiCuenta } : null}
                 onPerfil={guardarPerfil}
@@ -710,9 +711,11 @@ function Forja() {
       ) : null}
       {resumen ? (
         <Dialogo titulo="¡Entreno guardado!" si="Listo" onSi={() => setResumen(null)}>
-          <Text style={e.resumen}>
-            {resumen.minutos} min · {resumen.series} {resumen.series === 1 ? 'serie' : 'series'} · {Math.round(resumen.kilos).toLocaleString('es')} kg levantados
-          </Text>
+          <View style={e.logros}>
+            {([[resumen.minutos, resumen.minutos === 1 ? 'minuto' : 'minutos', c.texto], [resumen.series, resumen.series === 1 ? 'serie' : 'series', c.oro], [resumen.kilos, 'kg levantados', c.texto]] as const).map(([n, t, color]) => (
+              <Text key={t} style={[e.resumen, { flexGrow: 1 }]}><Text style={[e.logro, { color }]}>{Math.round(n).toLocaleString('es')}</Text>{'\n'}{t}</Text>
+            ))}
+          </View>
           {resumen.records.map((r) => (
             <Text key={r} style={e.record}>Nuevo récord · {r}</Text>
           ))}
@@ -762,16 +765,18 @@ const Pestana = ({ icono, texto, activa, ancha, onPress }: { icono: NombreIcono;
 
 const e = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: c.fondo },
-  pestanas: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.tarjeta },
+  pestanas: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.fondo },
   fila: { flexDirection: 'row', gap: 2 },
-  lateral: { width: 216, paddingHorizontal: 12, paddingTop: 24, gap: 22, borderRightWidth: 1, borderRightColor: c.borde, backgroundColor: c.tarjeta },
-  marca: { color: c.oro, fontSize: 28, fontWeight: '900', letterSpacing: -0.8, paddingHorizontal: 14 },
+  lateral: { width: 216, paddingHorizontal: 12, paddingTop: 24, gap: 22, borderRightWidth: 1, borderRightColor: c.borde, backgroundColor: c.fondo },
+  marca: { ...rotulo(40), color: c.oro, paddingHorizontal: 14 },
   pestanaAncha: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14 },
   pestanaTextoAncho: { color: c.suave, fontSize: tam(16), fontWeight: '800' },
   pestana: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pestanaIcono: { width: 52, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pestanaTexto: { color: c.suave, fontSize: Math.min(tam(12), 14), fontWeight: '800' },
   resumen: { color: c.suave, fontSize: tam(16), lineHeight: tam(22) },
+  logros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8 },
+  logro: rotulo(44),
   record: { color: c.oro, fontSize: tam(16), fontWeight: '800' },
   pregunta: { color: c.texto, fontSize: tam(16), fontWeight: '800', marginTop: 4 },
   opcion3: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },

@@ -46,7 +46,7 @@ with sync_playwright() as pw:
         pag.get_by_label(f'Cómo se hace {nombre}').click()
         pag.wait_for_timeout(1200)
         texto = pag.inner_text('body')
-        prueba(f'se abre la ficha de «{nombre}»', 'FORJA ACADEMY' in texto and 'Paso a paso' in texto)
+        prueba(f'se abre la ficha de «{nombre}»', nombre in texto and 'Paso a paso' in texto)
         for s in ['Músculos que trabajas', 'Respiración', 'Errores frecuentes', 'Si estás empezando']:
             prueba(f'incluye «{s}»', s in texto)
         hay_visual = pag.locator('img[src*="academia/"]').count() >= 2

@@ -86,8 +86,18 @@ const mezcla = (a: string, b: string, t: number) => {
 };
 
 // ---------- Paleta ----------
-const BASE_OSCURA = { fondo: '#0E0F13', tarjeta: '#181A20', campo: '#24272F', borde: '#30343E', texto: '#F5F5F2', suave: '#A4A9B6', verde: '#5BD6A0', rojo: '#FF7A70' };
-const BASE_CLARA = { fondo: '#F3F4F6', tarjeta: '#FFFFFF', campo: '#E9EBEF', borde: '#D8DBE1', texto: '#14161B', suave: '#5A606D', verde: '#147A4E', rojo: '#C53030' };
+// Negro puro de fondo: en las pantallas de los móviles se funde con el marco y las tarjetas flotan sin necesitar borde.
+const BASE_OSCURA = { fondo: '#000000', tarjeta: '#17181C', campo: '#26282E', acero: '#2A2D34', borde: '#30333B', texto: '#F5F5F2', suave: '#A4A9B6', verde: '#5BD6A0', rojo: '#FF7A70' };
+const BASE_CLARA = { fondo: '#F3F4F6', tarjeta: '#FFFFFF', campo: '#E9EBEF', acero: '#C6CBD5', borde: '#D8DBE1', texto: '#14161B', suave: '#5A606D', verde: '#147A4E', rojo: '#C53030' };
+
+// Los otros dos discos de la mancuerna del día. Cada meta tiene su color en toda la app; si el tema elegido ya es de ese tono, se usa el
+// segundo de la lista para que nunca haya dos discos iguales.
+const BRASA = { oscuro: ['#FF8A3D', '#FF6FA3'], claro: ['#B4500B', '#B0246B'] };
+const TEMPLE = { oscuro: ['#5CB8FF', '#B79BFF'], claro: ['#1B66B8', '#6B3FD1'] };
+const parecidos = (a: string, b: string) => {
+  const d = Math.abs(aHsl(a)[0] - aHsl(b)[0]);
+  return Math.min(d, 360 - d) < 26;
+};
 
 export function esOscuro(a: Apariencia) {
   if (a.modo === 'auto') {
@@ -103,12 +113,18 @@ export function paleta(a: Apariencia) {
   const t = TEMAS.find((x) => x.id === a.tema) ?? TEMAS[0];
   const bruto = a.tema === 'personal' && hexOk(a.personal) ? a.personal : oscuro ? t.oscuro : t.claro;
   const acento = legible(bruto, [base.tarjeta, base.fondo, base.campo], oscuro);
+  const otro = (x: typeof BRASA) => {
+    const [uno, dos] = oscuro ? x.oscuro : x.claro;
+    return parecidos(uno, acento) ? dos : uno;
+  };
   const sobre = contraste(acento, '#111111') >= contraste(acento, '#FFFFFF') ? '#111111' : '#FFFFFF';
   return {
     ...base,
     oscuro,
     oro: acento, // acento del tema (el nombre se mantiene por compatibilidad)
     sobreOro: sobre,
+    proteina: otro(BRASA),
+    agua: otro(TEMPLE),
     acentoSuave: mezcla(base.tarjeta, acento, oscuro ? 0.16 : 0.12), // fondos de chips y avisos
     nivel1: mezcla(base.campo, acento, 0.35), // escala de intensidad (mapa muscular, gráficos)
     nivel2: mezcla(base.campo, acento, 0.65),
@@ -141,6 +157,15 @@ function leer(): Apariencia {
 export const apariencia: Apariencia = leer();
 export const c = paleta(apariencia);
 export const tam = (n: number) => Math.round(n * apariencia.texto); // tamaño de texto escalado
+
+// Letra de cifras y titulares: Big Shoulders, de rótulo industrial (public/fuentes; se carga en index.html). Es muy estrecha, así que va
+// grande y nunca por debajo de 20 px. Los textos corridos siguen con la letra del móvil, que es la que mejor se lee pequeña.
+export const rotulo = (n: number) => ({
+  fontFamily: Platform.OS === 'web' ? `"Big Shoulders Display", "Arial Narrow", system-ui, sans-serif` : undefined,
+  fontSize: tam(n),
+  lineHeight: Math.round(tam(n) * 1.08),
+  fontWeight: '800' as const,
+});
 
 export const radio = { s: 10, m: 14, l: 20, xl: 24, pildora: 999 };
 export const espacio = { xs: 4, s: 8, m: 12, l: 16, xl: 24 };

@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { Activo, EjercicioActivo, Perfil, Sesion, aNumero, formatoNum, pesoMaximo, ultimaVez } from './datos';
 import { FichaEjercicio } from './Academia';
 import { alternativas, pesoSugerido, referenciaSerie } from './reglas';
-import { Aviso, Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, tam } from './ui';
+import { Aviso, Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, rotulo, tam } from './ui';
 import { Discos } from './Extras';
 import { callar, esConBarra, hablar, hayVoz } from './calculos';
 
@@ -388,7 +388,9 @@ export function Entreno(p: {
               <View style={{ height: '100%', borderRadius: 999, backgroundColor: c.sobreOro, width: `${Math.max(0, Math.min(1, restante / Math.max(1, restante, duracion ?? p.descanso))) * 100}%` }} />
             </View>
             <View style={e.fila}>
-              <Text role="timer" style={e.cuenta}>{mmss(Math.max(0, restante))}</Text>
+              <Text role="timer" aria-label={mmss(Math.max(0, restante))} style={e.cuenta}>
+                {[...mmss(Math.max(0, restante))].map((x, i) => (x === ':' ? x : <Text key={i} style={e.cuentaCifra}>{x}</Text>))}
+              </Text>
               <View style={{ flex: 1 }}>
                 <Text style={e.descansoTitulo}>Descanso</Text>
                 {siguiente ? (
@@ -466,10 +468,10 @@ const e = StyleSheet.create({
   vozTexto: { color: c.texto, fontSize: tam(15), fontWeight: '800' },
   voz: { minWidth: 44, height: 44, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },
   cabecera: { padding: 16, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.borde },
-  titulo: { color: c.texto, fontSize: Math.min(tam(26), 30), fontWeight: '900' },
+  titulo: { ...rotulo(36), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   pagina: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  ejercicio: { color: c.texto, fontSize: tam(20), fontWeight: '800' },
+  ejercicio: { ...rotulo(28), color: c.texto },
   sube: { color: c.oro, fontSize: tam(15), fontWeight: '800' },
   enlaces: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginVertical: -8 },
   enlace: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingRight: 14 },
@@ -480,18 +482,19 @@ const e = StyleSheet.create({
   col: { color: c.suave, fontSize: tam(13), fontWeight: '700', textAlign: 'center' },
   colN: { width: 26, textAlign: 'center' },
   colCheck: { width: 56 },
-  num: { color: c.suave, fontSize: tam(17), fontWeight: '800' },
-  dato: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 4, textAlign: 'center', fontSize: Math.max(16, tam(18)), fontWeight: '700' },
+  num: { ...rotulo(24), color: c.suave },
+  dato: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 4, textAlign: 'center', ...rotulo(26), lineHeight: undefined },
   datoHecho: { backgroundColor: c.oscuro ? 'rgba(91,214,160,.14)' : 'rgba(20,122,78,.10)' },
   check: { width: 56, height: 48, borderRadius: 14, borderWidth: 2, borderColor: c.suave, alignItems: 'center', justifyContent: 'center' },
   checkHecho: { backgroundColor: c.verde, borderColor: c.verde },
   checkMarca: { color: c.oscuro ? '#07281A' : '#FFFFFF', fontSize: tam(22), fontWeight: '900' },
   descanso: { backgroundColor: c.oro, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
   queda: { height: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.18)', overflow: 'hidden' },
-  cuenta: { color: c.sobreOro, fontSize: Math.min(tam(38), 44), lineHeight: 46, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  cuenta: { ...rotulo(60), color: c.sobreOro },
+  cuentaCifra: { display: 'inline-block', width: Math.round(tam(60) * 0.5), textAlign: 'center' } as object, // el 1 es estrecho: con ancho fijo, la cuenta no baila
   descansoTitulo: { color: c.sobreOro, fontSize: tam(15), fontWeight: '900' },
   descansoSub: { color: c.sobreOro, fontSize: tam(14), lineHeight: tam(18), fontWeight: '600' },
   ajuste: { flex: 1, minHeight: 48, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.14)', alignItems: 'center', justifyContent: 'center' },
   ajusteTexto: { color: c.sobreOro, fontSize: tam(16), fontWeight: '800' },
-  fin: { textAlign: 'center', paddingVertical: 14, color: c.oscuro ? '#07281A' : '#FFFFFF', fontSize: tam(22), fontWeight: '900' },
+  fin: { ...rotulo(32), textAlign: 'center', paddingVertical: 14, color: c.oscuro ? '#07281A' : '#FFFFFF' },
 });
