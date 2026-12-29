@@ -119,8 +119,9 @@ try {
   await A.js(`(document.querySelector('[aria-label^="Cómo se hace"]').click(), 1)`);
   prueba('la ficha del ejercicio enseña cómo se hace', await A.esperar(/Paso a paso/i, 5000));
   prueba('la ficha del ejercicio no lleva créditos, enlaces ni avisos de vídeo', !/CC BY-SA|Origen de la|Greg Priday|aún no hay vídeo/i.test(await A.texto()));
+  await espera(800); // la ficha sube con una animación: antes de que acabe, la ✕ aún no está en su sitio
   await A.clic('Cerrar y volver al entreno', 0, true);
-  await espera(500);
+  prueba('la ficha se cierra y se vuelve al entreno', !/Paso a paso/i.test(await A.texto()));
   await A.clic('Serie 1 hecha', 0, true);
   await espera(400);
   prueba('coach por voz: al marcar una serie dice cuánto descansar y quita el aviso', /^Serie hecha\. Descansa /.test(await A.js('dichas.at(-1)')) && !/no ha podido hablar/.test(await A.texto()), await A.js('dichas'));
