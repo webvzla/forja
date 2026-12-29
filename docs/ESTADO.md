@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-Última actualización: **2026-12-28**. Quien trabaje aquí deja este archivo al día antes de terminar.
+Última actualización: **2026-12-29**. Quien trabaje aquí deja este archivo al día antes de terminar.
 
 ## En una frase
 
-La versión publicada es la `1.0.0-beta.1` (rama `main`). La `1.0.0-beta.2` está terminada y probada en `desarrollo`, **sin publicar**: falta que el titular la pruebe y dé el visto bueno.
+La `1.0.0-beta.2` es la versión de https://forjagym.app desde el 2026-12-29, con el visto bueno del titular. Quiere que FORJA siga ahí como beta, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -19,15 +19,14 @@ La versión publicada es la `1.0.0-beta.1` (rama `main`). La `1.0.0-beta.2` est�
 
 ## La web publicada
 
-Comprobada el 2026-12-26, solo leyendo: https://forjagym.app sirve la `1.0.0-beta.1` compilada el 2026-12-03, abre sin errores y se puede entrar sin cuenta. No se han creado cuentas de prueba en producción.
+La `1.0.0-beta.1` (3 al 29 de diciembre) es el commit `cefe376` de `main`: es a lo que hay que volver si algo va mal. No se han creado cuentas de prueba en producción.
 
-## Cómo publicarla
+## Cómo publicar una mejora
 
-1. El titular la prueba (abajo) y da por buenas las reglas de cálculo que cambian.
-2. En `desarrollo`: `npm run comprobar && npm run pruebas && npm run pruebas:sql && npm run pruebas:web`.
-3. Ajustar la fecha de la 1.0.0-beta.2 en `src/version.ts` y pasar `npm run lanzamiento`.
-4. Unir `desarrollo` a `main`. Se publica sola en unos minutos.
-5. Abrir https://forjagym.app: debe salir «Hay una versión nueva». Comprobar entrar, un entreno, una comida y cerrar sesión.
+1. En `desarrollo`: `npm run comprobar && npm run pruebas && npm run pruebas:sql && npm run pruebas:web && npm run pruebas:actualizacion`, y el flujo «Pruebas» de GitHub en verde.
+2. Poner la entrada en «Qué hay de nuevo» (`src/version.ts`) y pasar `npm run lanzamiento`. Le faltan siempre tres cosas que ya faltaban en la beta.1: el nombre y el correo del titular, que solo están en las variables de GitHub, y la revisión legal de los textos.
+3. Unir `desarrollo` a `main` (avance directo). Se publica sola en un par de minutos.
+4. Abrir https://forjagym.app y comprobar la versión, entrar, un entreno y una comida. Quien tuviera la app abierta ve «Hay una versión nueva».
 
 Para volver atrás: `git revert` del cambio en `main` y push. La beta.2 no cambia el formato de los datos.
 
@@ -70,8 +69,8 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 
 ## Espera al titular
 
-- [ ] Preparar `forja-dev` con el SQL que se le ha entregado y pasar su clave publicable, para que pruebas.forjagym.app tenga cuentas y sincronización.
-- [ ] Probar la beta.2 en su iPhone, en https://pruebas.forjagym.app: con Safari y con la app instalada en la pantalla de inicio.
+- [ ] Opcional: preparar `forja-dev` con el SQL que se le ha entregado, si algún día quiere cuentas en pruebas.forjagym.app.
+- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. El 2026-12-29 avisó de que la voz del coach no se oye en su iPhone; falta saber si estaba en silencio, la versión de iOS y qué aviso sale ahora.
 - [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Leer los cambios en Privacidad (versión 3 de los textos): qué pasa con las capturas al borrar la cuenta y con las copias de un dispositivo compartido.
 - [ ] Desplegar la función `avisar-opinion` actualizada: primero en `forja-dev` (enviar una opinión y ver que llega el aviso) y después en producción.
@@ -108,3 +107,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-28** · Se une el trabajo de cálculos, seguridad y dispositivos. Arreglos al revisarlo: la captura de una opinión que se cierra a medio enviar, la copia sin conexión que Chrome tardaba en renovar, y los pasos para instalar en iOS 26 y 27. Las pruebas de adaptación ya no dependen del día de la semana. Prueba nueva: `entorno`, una cuenta en dos dispositivos. pruebas.forjagym.app sirve esta versión, aún sin base de datos.
 - **2026-12-28** · Con una red que no contesta, la app instalada se quedaba en blanco; ahora abre la copia guardada a los 3 segundos (`scripts/pwa.mjs`, comprobado en `pruebas:actualizacion`).
 - **2026-12-29** · La voz del coach, que ahora habla después de guardar la serie, pasa en iOS 26, Android 13 y Android 16 (145, 143 y 143 bien, ningún fallo). Falta repetirla en iOS 18.
+- **2026-12-29** · El titular prueba la app en su iPhone y pide publicarla en forjagym.app. Dos cambios suyos: el botón del altavoz dice «Voz», explica para qué sirve y avisa si el móvil no puede hablar; y «Cómo se hace» ya no lleva créditos ni enlaces (siguen en Ajustes → Acerca de FORJA).

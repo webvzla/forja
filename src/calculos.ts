@@ -191,19 +191,43 @@ export const esConBarra = (nombre: string) => {
 };
 
 // ---------- Voz ----------
-export function hablar(texto: string) {
+// `alSaber` dice si el móvil ha empezado a hablar (null) o por qué no: Safari a veces se calla sin dar ningún error.
+const frases = new Set<unknown>(); // si nadie las guarda, algún navegador las tira antes de decirlas
+let porDecir: ReturnType<typeof setTimeout> | undefined;
+export function callar() {
+  clearTimeout(porDecir);
+  if (hayVoz()) (window as any).speechSynthesis.cancel();
+}
+export function hablar(texto: string, alSaber?: (fallo: string | null) => void) {
   if (Platform.OS !== 'web') return;
   const s = (window as any).speechSynthesis;
   if (!s) return;
   // La primera frase puede dejar la página parada hasta que el sistema prepara la voz: antes se pinta el cambio y se guarda la serie.
-  setTimeout(() => {
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  let sabido = false;
+  const saber = (fallo: string | null | undefined) => {
+    if (sabido) return;
+    sabido = true;
+    clearTimeout(espera);
+    if (fallo !== undefined) alSaber?.(fallo);
+  };
+  clearTimeout(porDecir);
+  porDecir = setTimeout(() => {
     try {
       if (s.speaking || s.pending) s.cancel();
       const u = new (window as any).SpeechSynthesisUtterance(texto);
       u.lang = 'es-ES';
       u.rate = 1.05;
+      u.onstart = () => saber(null);
+      u.onend = () => { frases.delete(u); saber(null); };
+      // Si otra frase la corta no es un fallo: ya avisará la nueva.
+      u.onerror = (ev: { error?: string }) => { frases.delete(u); saber(ev.error === 'interrupted' || ev.error === 'canceled' ? undefined : ev.error || 'error'); };
+      frases.add(u);
       s.speak(u);
-    } catch {}
+      espera = setTimeout(() => saber(document.visibilityState === 'visible' ? 'sin-respuesta' : undefined), 5000); // en segundo plano no se sabe
+    } catch {
+      saber('error');
+    }
   }, 60);
 }
 export const hayVoz = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!(window as any).speechSynthesis;

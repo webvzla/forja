@@ -24,6 +24,12 @@ Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (
 - **`avisar-opinion` usa nodemailer 11.4.0**, probada en Deno. La 11.4.1 salió hoy y Deno no instala por defecto nada con menos de 24 horas.
 - **Sin fijar las acciones de GitHub por hash**: no se ha podido comprobar cada hash en la API de GitHub desde aquí.
 
+## 2026-12-29 · La beta se publica en forjagym.app
+
+- **FORJA se queda en forjagym.app como beta**, con su mensaje de bienvenida, y se mejora ahí. Lo decide el titular tras probarla en su iPhone. pruebas.forjagym.app queda para enseñar cambios delicados.
+- **Los créditos de los dibujos van solo en Ajustes → Acerca de FORJA.** En cada ejercicio estorbaban. No se pueden quitar del todo: la licencia CC BY-SA 4.0 obliga a nombrar al autor y enlazar la licencia.
+- **La voz del coach dice qué pasa.** Safari puede quedarse callado sin dar error: si en 5 segundos no ha empezado a hablar, se avisa en pantalla. Con el iPhone en silencio la app no puede saberlo, así que lo explica al activarla.
+
 ## 2026-12-25 · Revisión general (rama `desarrollo`)
 
 - **Se mejora lo que hay, no se rehace.** La base (pruebas, permisos de la base de datos, fusión entre dispositivos) era sólida. Se conservan el nombre, el verde, el tema oscuro, las cinco pestañas y todas las funciones.

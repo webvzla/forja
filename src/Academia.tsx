@@ -2,10 +2,10 @@
 // FORJA ACADEMY: ficha visual de cada ejercicio («Cómo se hace»).
 // Se abre encima del entreno (no lo desmonta), así que series, pesos y repeticiones no se pierden.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { NOMBRE_MUSCULO } from './calculos';
-import { CREDITOS_VISUALES, type Ficha, NOMBRE_NIVEL, fichaDe, imagenes } from './biblioteca';
+import { type Ficha, NOMBRE_NIVEL, fichaDe, imagenes } from './biblioteca';
 import { MusculosEjercicio } from './Extras';
 import { useAtras } from './atras';
 import { Aviso, BotonRedondo, Pantalla, Seccion, Tarjeta, c, elegido, tam } from './ui';
@@ -109,31 +109,9 @@ function Demostracion({ ficha, onAmpliar }: { ficha: Ficha; onAmpliar: (i: numbe
         </>
       ) : null}
       {v.nota ? <Text style={e.nota}>ℹ️ {v.nota}</Text> : null}
-      <Credito ficha={ficha} />
     </View>
   );
 }
-
-function Credito({ ficha }: { ficha: Ficha }) {
-  const cr = CREDITOS_VISUALES[ficha.visual!.fuente];
-  return (
-    <View>
-      <Text style={e.credito}>
-        Ilustración: {cr.autor} · {cr.licenciaUrl ? '' : `${cr.licencia} · `}{cr.cambios} Las ilustraciones son una guía de referencia, no sustituyen a un profesional.
-      </Text>
-      <View style={e.enlaces}>
-        {cr.licenciaUrl ? <Enlace texto={cr.licencia} etiqueta={`Licencia ${cr.licencia}`} url={cr.licenciaUrl} /> : null}
-        {cr.url ? <Enlace texto="Origen de la ilustración" url={cr.url} /> : null}
-      </View>
-    </View>
-  );
-}
-
-const Enlace = ({ texto, etiqueta, url }: { texto: string; etiqueta?: string; url: string }) => (
-  <Pressable accessibilityRole="link" accessibilityLabel={etiqueta ?? texto} onPress={() => Linking.openURL(url)} style={e.enlace}>
-    <Text style={e.creditoEnlace}>{texto}</Text>
-  </Pressable>
-);
 
 function Boton({ texto, onPress, activo, etiqueta }: { texto: string; onPress: () => void; activo?: boolean; etiqueta?: string }) {
   return (
@@ -202,9 +180,8 @@ export function FichaEjercicio({ nombre, onCerrar }: { nombre: string; onCerrar:
 
               <Tarjeta>
                 {ficha.visual ? <Demostracion key={actual} ficha={ficha} onAmpliar={setAmpliar} /> : (
-                  <Aviso tipo="info" texto="Falta contenido visual: aún no tenemos una demostración verificada y con licencia para este ejercicio. Sigue la explicación paso a paso." />
+                  <Aviso tipo="info" texto="Este ejercicio aún no tiene dibujo. Sigue la explicación paso a paso." />
                 )}
-                {ficha.video ? null : <Text style={e.nota}>🎬 De este ejercicio aún no hay vídeo: guíate por el paso a paso.</Text>}
               </Tarjeta>
 
               <Seccion>Paso a paso</Seccion>
@@ -293,10 +270,6 @@ const e = StyleSheet.create({
   boton: { flexGrow: 1, flexBasis: 'auto', minWidth: 84, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.borde, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   botonTexto: { color: c.texto, fontSize: tam(14), fontWeight: '800' },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18) },
-  credito: { color: c.suave, fontSize: tam(12), lineHeight: tam(17) },
-  enlaces: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
-  enlace: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  creditoEnlace: { color: c.oro, fontSize: tam(13), textDecorationLine: 'underline' },
   texto: { color: c.texto, fontSize: tam(15), lineHeight: tam(22), flexShrink: 1 },
   paso: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   pasoNumero: { flexShrink: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: c.oro, color: c.sobreOro, textAlign: 'center', lineHeight: 26, fontWeight: '900', fontSize: Math.min(tam(14), 16), overflow: 'hidden' },

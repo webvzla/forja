@@ -1,8 +1,9 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 // Ajustes: apariencia y personalización, tamaño de texto, pantalla de inicio y exportación.
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CREDITOS_VISUALES } from './biblioteca';
 import { Datos, claveDia, copiaDanada, copiaPreBeta, datosApartados, olvidarApartados, olvidarCopiaDanada } from './datos';
 import { APARIENCIA_ORIGINAL, Apariencia, Modo, TAMANOS_TEXTO, TEMAS, apariencia, guardarApariencia, mismaApariencia, paleta } from './tema';
 import { Aviso, Campo, Dialogo, Pantalla, Pildora, Segmentos, Seccion, Tarjeta, c, tam } from './ui';
@@ -313,6 +314,13 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
         <Tarjeta>
           <Text style={e.nota}>© 2026 FORJA. «FORJA», su nombre y su logotipo identifican a esta app y a su titular.</Text>
           <Text style={e.nota}>Ilustraciones de FORJA Academy: dibujos de Greg Priday (everkinetic.com) y del proyecto de datos abiertos Everkinetic. Los dibujos originales son CC BY-SA 3.0 y la versión vectorial usada es CC BY-SA 4.0; aquí se muestran convertidos a escala de grises y se distribuyen con la licencia CC BY-SA 4.0. Componentes de código abierto con sus propias licencias (MIT, BSD y otras).</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
+            {([['Licencia CC BY-SA 4.0', CREDITOS_VISUALES.everkinetic.licenciaUrl], ['Origen de las ilustraciones', CREDITOS_VISUALES.everkinetic.url]] as const).map(([texto, url]) => (
+              <Pressable key={url} accessibilityRole="link" onPress={() => Linking.openURL(url)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={[e.nota, { textDecorationLine: 'underline' }]}>{texto}</Text>
+              </Pressable>
+            ))}
+          </View>
           <Text style={e.nota}>FORJA da orientación general de entrenamiento y nutrición; no sustituye el consejo de un profesional sanitario.</Text>
         </Tarjeta>
         <View style={{ height: 40 }} />

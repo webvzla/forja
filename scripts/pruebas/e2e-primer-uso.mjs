@@ -98,7 +98,33 @@ try {
   await A.clic('Empezar', 0);
   if (await A.visible('Empezar')) await A.clic('Empezar', -1); // «¿Cómo estás hoy?»
   await espera(1200);
+  // La voz del sistema se cambia por una de mentira: aquí se mira qué hace FORJA cuando el móvil habla, da error o se calla.
+  await A.js(`(() => {
+    window.dichas = []; window.vozComo = 'habla';
+    const s = { speaking: false, pending: false, cancel() {}, speak(u) { dichas.push(u.text); if (vozComo === 'habla') setTimeout(() => u.onstart?.({}), 50); if (vozComo === 'error') setTimeout(() => u.onerror?.({ error: 'synthesis-failed' }), 50); } };
+    Object.defineProperty(window, 'speechSynthesis', { value: s, configurable: true });
+    return 1;
+  })()`);
+  await A.clic('Coach por voz', 0, true);
+  await espera(400);
+  t = await A.texto();
+  prueba('coach por voz: al activarlo habla y explica para qué sirve y qué hacer si no se oye', (await A.js('dichas.length')) === 1 && /te digo cuánto descansar/.test(t) && /quita el modo silencio/.test(t));
+  await A.js(`(vozComo = 'error', 1)`);
+  await A.clic('Repetir la prueba de voz', 0, true);
+  prueba('coach por voz: si el móvil da error, lo dice con su motivo', await A.esperar(/no ha podido hablar \(synthesis-failed\)/, 3000));
+  await A.js(`(vozComo = 'calla', 1)`);
+  await A.clic('Repetir la prueba de voz', 0, true);
+  prueba('coach por voz: si el móvil se calla sin dar error, también lo dice', await A.esperar(/no ha podido hablar \(sin-respuesta\)/, 8000));
+  await A.js(`(vozComo = 'habla', 1)`);
+  await A.js(`(document.querySelector('[aria-label^="Cómo se hace"]').click(), 1)`);
+  prueba('la ficha del ejercicio enseña cómo se hace', await A.esperar(/Paso a paso/i, 5000));
+  prueba('la ficha del ejercicio no lleva créditos, enlaces ni avisos de vídeo', !/CC BY-SA|Origen de la|Greg Priday|aún no hay vídeo/i.test(await A.texto()));
+  await A.clic('Cerrar y volver al entreno', 0, true);
+  await espera(500);
   await A.clic('Serie 1 hecha', 0, true);
+  await espera(400);
+  prueba('coach por voz: al marcar una serie dice cuánto descansar y quita el aviso', /^Serie hecha\. Descansa /.test(await A.js('dichas.at(-1)')) && !/no ha podido hablar/.test(await A.texto()), await A.js('dichas'));
+  await A.clic('Coach por voz', 0, true);
   await A.clic('Terminar', 0);
   await A.clic('Terminar y guardar');
   await espera(900);
@@ -141,7 +167,7 @@ try {
   prueba('Ajustes muestra la versión de la beta y el aviso de versión de pruebas', /FORJA BETA/.test(t) && t.includes(`Versión ${VERSION}`) && /versión de pruebas/.test(t));
   prueba('hay novedades sin ver (aviso 🔔) y enlaces de términos y privacidad', /🔔 Qué hay de nuevo/.test(t) && /Términos de uso/.test(t) && /Privacidad: qué se guarda/.test(t));
   prueba('sin datos previos no aparece la copia previa a la beta', !/copia previa a la beta/i.test(t));
-  prueba('las ilustraciones de Academy conservan su atribución (CC BY-SA, Everkinetic) y el texto ya no habla de ilustraciones propias', /Everkinetic/.test(t) && /CC BY-SA 4\.0/.test(t) && !/6 con ilustraciones propias/.test(t));
+  prueba('las ilustraciones de Academy conservan su atribución (CC BY-SA, Everkinetic) y el texto ya no habla de ilustraciones propias', /Everkinetic/.test(t) && /Licencia CC BY-SA 4\.0/.test(t) && /Origen de las ilustraciones/.test(t) && !/6 con ilustraciones propias/.test(t));
   await A.clic('🔔 Qué hay de nuevo');
   prueba('«Qué hay de nuevo» enseña la entrada de esta versión', (await A.texto()).includes(`${VERSION} · ${NOVEDADES[0].fecha}`) && (await A.texto()).includes(NOVEDADES[0].titulo) && /FORJA BETA llega/.test(await A.texto()) && /1\.0\.0-beta\.1 · 2026-11-18/.test(await A.texto()));
   await A.clic('Cerrar novedades', 0, true);

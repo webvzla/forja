@@ -14,7 +14,7 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 export const NOVEDADES: Novedad[] = [
   {
     version: '1.0.0-beta.2',
-    fecha: '2026-12-25',
+    fecha: '2026-12-29',
     titulo: 'Más rápida, más clara y sin depender de la cobertura',
     cambios: [
       { tipo: 'nuevo', texto: '«Hoy» en la portada: qué te toca, el botón de empezar y cómo llevas la semana, de un vistazo.' },
@@ -23,6 +23,8 @@ export const NOVEDADES: Novedad[] = [
       { tipo: 'nuevo', texto: 'En el ordenador y en tabletas, el menú va a la izquierda y se aprovecha mejor la pantalla.' },
       { tipo: 'mejora', texto: 'Con la sesión iniciada, FORJA se abre al instante aunque no haya cobertura, y sube tus cambios sola cuando vuelve.' },
       { tipo: 'mejora', texto: 'Iconos nuevos, botones más grandes, mejor contraste y más facilidades para usarla con lector de pantalla.' },
+      { tipo: 'mejora', texto: 'El coach por voz explica para qué sirve, y si tu móvil no puede hablar te lo dice.' },
+      { tipo: 'mejora', texto: '«Cómo se hace» enseña solo el ejercicio: el dibujo, los pasos y los errores frecuentes.' },
       { tipo: 'arreglo', texto: 'Cerrar sesión sin conexión ya la cierra de verdad, y te avisa antes si hay algo sin guardar en tu cuenta.' },
       { tipo: 'arreglo', texto: 'Si el navegador se queda sin sitio o un dato se daña, te lo decimos y puedes guardar una copia. Antes se perdía sin avisar.' },
       { tipo: 'arreglo', texto: 'Las calorías de los días de descanso compensan exactamente las de los días de entreno, sin bajar nunca del mínimo.' },

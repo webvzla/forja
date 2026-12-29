@@ -4,9 +4,9 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { Activo, EjercicioActivo, Perfil, Sesion, aNumero, formatoNum, pesoMaximo, ultimaVez } from './datos';
 import { FichaEjercicio } from './Academia';
 import { alternativas, pesoSugerido, referenciaSerie } from './reglas';
-import { Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, tam } from './ui';
+import { Aviso, Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, tam } from './ui';
 import { Discos } from './Extras';
-import { esConBarra, hablar, hayVoz } from './calculos';
+import { callar, esConBarra, hablar, hayVoz } from './calculos';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -70,6 +70,7 @@ export function Entreno(p: {
   const [ultimo, setUltimo] = useState<number | null>(null); // el ejercicio en el que estás
   const [duracion, setDuracion] = useState<number | null>(null); // del descanso en marcha, para dibujar cuánto queda
   const [pantalla] = useState(pantallaEncendida);
+  const [avisoVoz, setAvisoVoz] = useState<{ fallo: string | null } | null>(null); // qué hace la voz o por qué no suena
   const avisado = useRef(false);
   useEffect(() => pantalla.empezar(), [pantalla]);
 
@@ -99,9 +100,14 @@ export function Entreno(p: {
   // Coach por voz: dice cuál es la siguiente serie al acabar el descanso.
   function anunciarSiguiente() {
     const q = siguiente;
-    if (!q) return hablar('Fin del descanso. Has terminado todas las series, ¡buen trabajo!');
-    hablar(`Fin del descanso. ${q.nombre}, serie ${q.j + 1}${q.kg > 0 ? `, ${String(q.kg).replace('.', ' coma ')} kilos` : ''}, ${q.reps} repeticiones.`);
+    if (!q) return hablar('Fin del descanso. Has terminado todas las series, ¡buen trabajo!', siCalla);
+    hablar(`Fin del descanso. ${q.nombre}, serie ${q.j + 1}${q.kg > 0 ? `, ${String(q.kg).replace('.', ' coma ')} kilos` : ''}, ${q.reps} repeticiones.`, siCalla);
   }
+  const siCalla = (fallo: string | null) => { if (fallo) setAvisoVoz({ fallo }); };
+  const probarVoz = () => {
+    setAvisoVoz({ fallo: null });
+    hablar('Coach por voz activado. Te aviso al acabar cada descanso.', siCalla);
+  };
   // Se cuenta contra una hora de fin, así no se desajusta si el móvil se bloquea.
   const restante = a.finDescanso ? Math.ceil((a.finDescanso - ahora) / 1000) : null;
   useEffect(() => {
@@ -140,6 +146,7 @@ export function Entreno(p: {
     prepararSonido();
     void pantalla.pedir();
     setUltimo(i);
+    setAvisoVoz(null);
     const x = a.ejercicios[i];
     const s = x.series[j];
     if (s.hecha) return editarSerie(i, j, { hecha: false });
@@ -201,10 +208,11 @@ export function Entreno(p: {
     <View style={{ flex: 1 }}>
       <View style={e.cabecera}>
         <View style={e.columna}>
-          <View style={e.fila}>
-            <View style={{ flex: 1 }}>
+          <View style={[e.fila, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 }}>
               <Encabezado nivel={1} estilo={e.titulo}>{a.rutinaNombre}</Encabezado>
             </View>
+            <View style={e.fila}>
             {hayVoz() && p.onVoz ? (
               <Pressable
                 accessibilityRole="switch"
@@ -213,20 +221,36 @@ export function Entreno(p: {
                 onPress={() => {
                   const si = !p.voz;
                   p.onVoz?.(si);
-                  if (si) hablar('Coach por voz activado. Te aviso al acabar cada descanso.');
+                  if (si) probarVoz();
+                  else { callar(); setAvisoVoz(null); }
                 }}
                 style={[e.voz, p.voz && { backgroundColor: c.oro }]}
               >
-                <Text style={{ fontSize: tam(20) }}>{p.voz ? '🔊' : '🔇'}</Text>
+                <Text style={[e.vozTexto, p.voz && { color: c.sobreOro }]}>{p.voz ? '🔊' : '🔇'} Voz</Text>
               </Pressable>
             ) : null}
             <Pildora chica tipo={completo ? 'oro' : 'neutro'} texto="Terminar" onPress={() => setDialogo('terminar')} />
+            </View>
           </View>
           <View style={[e.fila, { justifyContent: 'space-between' }]}>
             <Text style={[e.sub, completo && { color: c.verde, fontWeight: '800' }]}>{completo ? '¡Todo hecho! ' : ''}{hechas} de {total} series</Text>
             <Text style={[e.sub, { fontVariant: ['tabular-nums'] }]}>{mmss(Math.floor((ahora - a.inicio) / 1000))}</Text>
           </View>
           <Barra valor={hechas} max={total} alto={8} color={completo ? c.verde : undefined} etiqueta="Series hechas de este entreno" />
+          {avisoVoz && p.voz ? (
+            <View style={{ gap: 6 }}>
+              <Aviso
+                tipo={avisoVoz.fallo ? 'error' : 'info'}
+                texto={avisoVoz.fallo
+                  ? `Tu móvil no ha podido hablar (${avisoVoz.fallo}). El entreno sigue igual: verás el descanso y la siguiente serie en pantalla.`
+                  : 'Al marcar una serie te digo cuánto descansar y, al acabar, qué ejercicio, kilos y repeticiones tocan. ¿No oyes nada? Sube el volumen y quita el modo silencio del móvil.'}
+              />
+              <View style={[e.fila, { justifyContent: 'flex-end' }]}>
+                <Pildora chica tipo="neutro" texto="Repetir" etiqueta="Repetir la prueba de voz" onPress={probarVoz} />
+                <Pildora chica tipo="neutro" texto="Vale" etiqueta="Cerrar el aviso de la voz" onPress={() => setAvisoVoz(null)} />
+              </View>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -439,7 +463,8 @@ export function Entreno(p: {
 
 const e = StyleSheet.create({
   columna: { maxWidth: 688, width: '100%', alignSelf: 'center', gap: 8 },
-  voz: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },
+  vozTexto: { color: c.texto, fontSize: tam(15), fontWeight: '800' },
+  voz: { minWidth: 44, height: 44, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },
   cabecera: { padding: 16, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.borde },
   titulo: { color: c.texto, fontSize: Math.min(tam(26), 30), fontWeight: '900' },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
