@@ -218,15 +218,56 @@ try {
   // ============ Versión nueva ============
   if (versionJson) {
     console.log('Aviso de versión nueva');
-    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.98', minima: VERSION }));
+    const publicar = (n, minima = VERSION) => writeFileSync(versionJson, JSON.stringify({ version: `1.0.0-beta.${n}`, minima }));
+    const marcar = () => A.js('window.deAntes = true');
+    const mismaPagina = () => A.js('window.deAntes === true');
+    // Con algo a medio escribir no se toca nada: solo sale el aviso.
+    await A.pestana('Comida');
+    await A.rellenar('Nombre del alimento', 'A medio escribir');
+    await A.pestana('Progreso');
+    await marcar();
+    publicar(97);
     await A.avisarVueltaALaApp();
     await espera(1500);
-    prueba('con una versión más nueva publicada aparece «Hay una versión nueva» con el botón Actualizar', /Hay una versión nueva de FORJA BETA/.test(await A.texto()) && (await A.visible('Actualizar')));
-    writeFileSync(versionJson, JSON.stringify({ version: '1.0.0-beta.99', minima: '1.0.0-beta.98' }));
+    prueba('con algo a medio escribir en otra pestaña NO se actualiza sola: sale el aviso con el botón Actualizar', (await mismaPagina()) && /Hay una versión nueva de FORJA BETA/.test(await A.texto()) && (await A.visible('Actualizar')));
+    await A.pestana('Comida');
+    prueba('y lo escrito sigue ahí', (await A.js(`document.querySelector('[aria-label="Nombre del alimento"]').value`)) === 'A medio escribir');
+    await A.rellenar('Nombre del alimento', '');
+    // En mitad de un entreno, tampoco.
+    await A.pestana('Rutinas');
+    await A.clic('Empezar', 0);
+    if (/¿Cómo estás hoy\?/.test(await A.texto())) await A.clic('Empezar', -1);
+    prueba('(hay un entreno en marcha)', /\d+ de \d+ series/.test(await A.texto()));
+    await A.avisarVueltaALaApp();
+    await espera(1500);
+    prueba('en mitad de un entreno NO se actualiza sola', (await mismaPagina()) && /\d+ de \d+ series/.test(await A.texto()));
+    await A.clic('Salir sin guardar');
+    await A.clic('Salir y perderlo');
+    // Sin nada a medias: se recarga sola, una vez, y vuelve a la misma pestaña.
+    await A.pestana('Progreso');
+    const antesDeRecargar = await A.local();
+    await A.avisarVueltaALaApp();
+    prueba('sin nada a medias se actualiza sola al volver a la app', await esperarHasta(async () => !(await mismaPagina()) && /PROGRESO|Progreso/.test(await A.texto()), 15000));
+    // Aquí se vuelve a servir la misma versión, como si la red diera una copia vieja: no puede ponerse a recargar sin parar.
+    prueba('si la red sigue sirviendo la de antes, deja el aviso', await esperarHasta(async () => /Hay una versión nueva de FORJA BETA/.test(await A.texto()), 15000));
+    await espera(3000);
+    await marcar();
+    await A.avisarVueltaALaApp();
+    await espera(2500);
+    prueba('y no se recarga otra vez por la misma versión', await mismaPagina());
+    const trasRecargar = await A.local();
+    prueba('no se pierde nada al actualizarse', ['sesiones', 'rutinas', 'comida', 'pesos'].every((k) => isDeepStrictEqual(antesDeRecargar[k], trasRecargar[k])));
+    publicar(99, '1.0.0-beta.98');
+    await A.pestana('Comida');
+    await A.rellenar('Nombre del alimento', 'x');
     await A.avisarVueltaALaApp();
     await espera(1500);
     prueba('si la versión mínima es mayor, avisa de que ésta ya no es compatible', /ya no es compatible/.test(await A.texto()));
+    await A.rellenar('Nombre del alimento', '');
     writeFileSync(versionJson, versionOriginal);
+    await A.js(`(sessionStorage.setItem('forja:se-actualiza', JSON.stringify({ version: ${JSON.stringify(VERSION)}, pestana: 'progreso' })), setTimeout(() => location.reload(), 50), 1)`);
+    prueba('al abrir ya con la nueva, lo dice', await esperarHasta(async () => /FORJA se ha actualizado/.test(await A.texto()), 15000));
+    await espera(2500);
   }
 
   // ============ Datos de una versión más nueva en la nube ============

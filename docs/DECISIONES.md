@@ -28,6 +28,7 @@ Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (
 
 - **FORJA se queda en forjagym.app como beta**, con su mensaje de bienvenida, y se mejora ahí. Lo decide el titular tras probarla en su iPhone. pruebas.forjagym.app queda para enseñar cambios delicados.
 - **Los créditos de los dibujos van solo en Ajustes → Acerca de FORJA.** En cada ejercicio estorbaban. No se pueden quitar del todo: la licencia CC BY-SA 4.0 obliga a nombrar al autor y enlazar la licencia.
+- **Se actualiza sola al volver a la app** (beta.3), no mientras se usa: recargar en mitad de un entreno quita la cuenta del descanso, y con algo a medio escribir se perdería. En esos casos queda el aviso con «Actualizar». Solo lo intenta una vez por versión, para no recargar sin parar si la red sirve una copia vieja.
 - **La voz del coach dice qué pasa.** Safari puede quedarse callado sin dar error: si en 5 segundos no ha empezado a hablar, se avisa en pantalla. Con el iPhone en silencio la app no puede saberlo, así que lo explica al activarla.
 
 ## 2026-12-25 · Revisión general (rama `desarrollo`)

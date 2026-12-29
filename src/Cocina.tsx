@@ -36,6 +36,9 @@ export const olvidarBorradores = () => {
   memoria.clear();
   oyentes.forEach((f) => f());
 };
+// Algo que se perdería al recargar la página: un alimento a medio escribir, un ticket leyéndose o por revisar, la receta abierta.
+const A_MEDIAS = ['hoy.nombre', 'hoy.proteina', 'hoy.kcal', 'despensa.nombre', 'despensa.cantidad', 'despensa.nuevo', 'despensa.estado', 'despensa.revision', 'recetas.texto', 'recetas.noGusta', 'recetas.activos', 'recetas.pensando', 'recetas.deIA'];
+export const hayBorrador = () => A_MEDIAS.some((k) => { const v = memoria.get(k); return Array.isArray(v) ? v.length > 0 : !!v; });
 // Como `useState`, pero sobrevive al cambio de pestaña. `inicial` tiene que ser siempre el mismo valor (texto, número o constante).
 export function useRecordado<T>(clave: string, inicial: T) {
   const valor = useSyncExternalStore(oir, () => (memoria.has(clave) ? (memoria.get(clave) as T) : inicial));

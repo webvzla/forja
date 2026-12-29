@@ -35,6 +35,16 @@ if (!dada) {
 }
 const version = (b) => JSON.parse(b.toString()).version;
 const [V1, V2] = [version(vieja.get('version.json')), version(readFileSync(join(carpeta, 'version.json')))];
+// --- La siguiente a la nueva: los mismos archivos con otro número y otros nombres, para ver que la nueva se actualiza SOLA ---
+const V3 = V2.replace(/\d+$/, (n) => Number(n) + 1);
+const huellaJs = readFileSync(join(carpeta, 'index.html'), 'utf8').match(/index-([0-9a-f]{32})\.js/)[1];
+const OTRA = '0'.repeat(32);
+const siguiente = (f) => {
+  const ruta = join(carpeta, f.replace(OTRA, huellaJs));
+  if (!existsSync(ruta)) return null;
+  if (!/\.(js|html|json)$/.test(f)) return readFileSync(ruta);
+  return readFileSync(ruta, 'utf8').replaceAll(huellaJs, OTRA).replaceAll(V2, V3).replace(/const CACHE = "forja-[0-9a-f]+"/, 'const CACHE = "forja-siguiente"');
+};
 console.log(`publicada ${V1} (${vieja.size} archivos) → nueva ${V2}`);
 
 // --- El Worker de verdad, con GitHub y KV de mentira ---
@@ -47,7 +57,7 @@ globalThis.fetch = async (u, op) => {
   if (ruta === 'ACTUAL') return new Response(actual);
   const [id, ...resto] = ruta.split('/');
   const f = resto.join('/');
-  const datos = id === 'version-publicada' ? vieja.get(f) : existsSync(join(carpeta, f)) ? readFileSync(join(carpeta, f)) : null;
+  const datos = id === 'version-publicada' ? vieja.get(f) : id === 'version-siguiente' ? siguiente(f) : existsSync(join(carpeta, f)) ? readFileSync(join(carpeta, f)) : null;
   return datos ? new Response(datos) : new Response('', { status: 404 });
 };
 const cargarWorker = async () => (await import(`data:text/javascript;base64,${Buffer.from(`${readFileSync(join(RAIZ, 'scripts/entorno-pruebas/worker.js'), 'utf8')}\n//${Math.random()}`).toString('base64')}`)).default;
@@ -65,6 +75,7 @@ await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
 process.env.FORJA_PRUEBA_WEB = `http://127.0.0.1:${servidor.address().port}`;
 const { dispositivo, espera, hasta, pasar, prueba } = await import('./navegador.mjs');
 const { escenarios } = await import('./escenarios.mjs');
+const { compararVersiones } = await import('../../src/version.ts');
 const publicar = async (id) => { actual = id; worker = await cargarWorker(); };
 
 const CAMPOS = ['perfil', 'rutinas', 'sesiones', 'comida', 'pesos', 'despensa', 'agua', 'activo', 'ajustes'];
@@ -85,10 +96,14 @@ await pasar({
     const cache1 = await versionEnPantalla(d); const antes = await d.local();
     await publicar('version-nueva');
     await d.js(`document.dispatchEvent(new Event('visibilitychange'))`); // como volver a la app
-    prueba('avisa de que hay una versión nueva', await d.ve(/versión nueva/i, 8000));
-    await d.clic('Actualizar');
+    // Hasta la beta.2 sale un aviso con su botón; desde la beta.3 se actualiza sola.
+    const sola = compararVersiones(V1, '1.0.0-beta.3') >= 0;
+    if (!sola) {
+      prueba('avisa de que hay una versión nueva', await d.ve(/versión nueva/i, 8000));
+      await d.clic('Actualizar');
+    }
     const t = await hasta(async () => (await versionEnPantalla(d)) !== cache1 && /HOY · /i.test(await d.texto()), 20000);
-    prueba(`al tocar «Actualizar» se ve la ${V2} sin más pasos`, t !== null, (await d.texto()).slice(0, 200));
+    prueba(`${sola ? 'se actualiza sola' : 'al tocar «Actualizar» se ve'} la ${V2} sin más pasos`, t !== null, (await d.texto()).slice(0, 200));
     await espera(2000);
     const despues = await d.local();
     prueba('entrenos, rutinas, comida, pesos y ajustes siguen exactamente igual', distintos(antes, despues).length === 0, distintos(antes, despues));
@@ -107,6 +122,13 @@ await pasar({
     await d.apuntarComida('Prueba de la nueva');
     await espera(800);
     const conNueva = await d.local();
+    await d.js('window.deAntes = true');
+    await publicar('version-siguiente');
+    await d.js(`document.dispatchEvent(new Event('visibilitychange'))`);
+    prueba(`la ${V2} se actualiza SOLA a la ${V3} al volver a la app, y lo dice`, await d.ve(/FORJA se ha actualizado/, 15000) && !(await d.js('window.deAntes === true')) && !/versión nueva de FORJA/.test(await d.texto()), (await d.texto()).slice(0, 200));
+    prueba('sin perder nada', distintos(conNueva, await d.local()).length === 0, distintos(conNueva, await d.local()));
+    await espera(2500);
+    prueba('la copia sin conexión también es la siguiente', (await versionEnPantalla(d)) === 'forja-siguiente', await versionEnPantalla(d));
     await publicar('version-publicada'); // vuelta atrás: hay que poder volver a la anterior sin perder lo hecho con la nueva
     await espera(300);
     for (let i = 0; i < 4 && !(await versionEnPantalla(d)).includes(cache1); i++) { await d.recargar(); await espera(3000); }

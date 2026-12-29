@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.2';
+export const VERSION = '1.0.0-beta.3';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -12,6 +12,14 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
+  {
+    version: '1.0.0-beta.3',
+    fecha: '2026-12-29',
+    titulo: 'FORJA se actualiza sola',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Cuando hay una versión nueva, FORJA se actualiza sola al volver a la app. Si estás entrenando o escribiendo algo, espera para no cortarte.' },
+    ],
+  },
   {
     version: '1.0.0-beta.2',
     fecha: '2026-12-29',
@@ -74,6 +82,31 @@ export async function comprobarVersion(url = 'version.json'): Promise<EstadoVers
     return { hayNueva: j.version !== VERSION && compararVersiones(VERSION, j.version) < 0, obligatoria, publicada: j.version };
   } catch {
     return nada;
+  }
+}
+
+// Se actualiza sola UNA vez por versión: si tras recargar sigue la de antes (la red ha servido una copia vieja), queda el aviso con su
+// botón en vez de recargar sin parar. `pestana`: dónde estaba la persona, para devolverla ahí.
+const CLAVE_SOLA = 'forja:se-actualiza';
+export function actualizarSola(publicada: string, pestana: string): boolean {
+  try {
+    if (JSON.parse(sessionStorage.getItem(CLAVE_SOLA) ?? 'null')?.version === publicada) return false;
+    sessionStorage.setItem(CLAVE_SOLA, JSON.stringify({ version: publicada, pestana }));
+  } catch {
+    return false; // sin dónde apuntarlo no se puede evitar la repetición: que decida la persona
+  }
+  window.location.reload();
+  return true;
+}
+// Al abrir justo después: dónde estaba y si ya es la nueva. Solo lo dice una vez.
+export function vueltaDeActualizar(): { pestana: string; actualizada: boolean } | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(CLAVE_SOLA) ?? 'null') as { version?: string; pestana?: string } | null;
+    if (!x?.version || !x.pestana) return null;
+    sessionStorage.setItem(CLAVE_SOLA, JSON.stringify({ version: x.version }));
+    return { pestana: x.pestana, actualizada: x.version === VERSION };
+  } catch {
+    return null;
   }
 }
 

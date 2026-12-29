@@ -4,7 +4,7 @@
 
 ## En una frase
 
-La `1.0.0-beta.2` es la versión de https://forjagym.app desde el 2026-12-29, con el visto bueno del titular. Quiere que FORJA siga ahí como beta, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
+FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2` y después `1.0.0-beta.3`, ambas del 2026-12-29), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -19,14 +19,14 @@ La `1.0.0-beta.2` es la versión de https://forjagym.app desde el 2026-12-29, co
 
 ## La web publicada
 
-La `1.0.0-beta.1` (3 al 29 de diciembre) es el commit `cefe376` de `main`: es a lo que hay que volver si algo va mal. No se han creado cuentas de prueba en producción.
+Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
 
 ## Cómo publicar una mejora
 
 1. En `desarrollo`: `npm run comprobar && npm run pruebas && npm run pruebas:sql && npm run pruebas:web && npm run pruebas:actualizacion`, y el flujo «Pruebas» de GitHub en verde.
-2. Poner la entrada en «Qué hay de nuevo» (`src/version.ts`) y pasar `npm run lanzamiento`. Le faltan siempre tres cosas que ya faltaban en la beta.1: el nombre y el correo del titular, que solo están en las variables de GitHub, y la revisión legal de los textos.
+2. **Subir el número de versión en `src/version.ts` y `app.json`**: si no cambia, los móviles no se enteran de que hay una nueva. Poner la entrada en «Qué hay de nuevo» (`src/version.ts`) y pasar `npm run lanzamiento`. Le faltan siempre tres cosas que ya faltaban en la beta.1: el nombre y el correo del titular, que solo están en las variables de GitHub, y la revisión legal de los textos.
 3. Unir `desarrollo` a `main` (avance directo). Se publica sola en un par de minutos.
-4. Abrir https://forjagym.app y comprobar la versión, entrar, un entreno y una comida. Quien tuviera la app abierta ve «Hay una versión nueva».
+4. Abrir https://forjagym.app y comprobar la versión, un entreno y una comida.
 
 Para volver atrás: `git revert` del cambio en `main` y push. La beta.2 no cambia el formato de los datos.
 
@@ -39,8 +39,8 @@ Pasadas el 2026-12-29 sobre este código, todas sin fallos:
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
 | Unitarias | `npm run pruebas` | 306 |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
-| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 450 comprobaciones |
-| De la web publicada a la beta.2 y vuelta atrás | `npm run pruebas:actualizacion` | 12 comprobaciones |
+| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 458 comprobaciones |
+| De la web publicada a la nueva, de esa a la siguiente (sola) y vuelta atrás | `npm run pruebas:actualizacion` | 15 comprobaciones |
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.
 
@@ -108,3 +108,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-28** · Con una red que no contesta, la app instalada se quedaba en blanco; ahora abre la copia guardada a los 3 segundos (`scripts/pwa.mjs`, comprobado en `pruebas:actualizacion`).
 - **2026-12-29** · La voz del coach, que ahora habla después de guardar la serie, pasa en iOS 26, Android 13 y Android 16 (145, 143 y 143 bien, ningún fallo). Falta repetirla en iOS 18.
 - **2026-12-29** · El titular prueba la app en su iPhone y pide publicarla en forjagym.app. Dos cambios suyos: el botón del altavoz dice «Voz», explica para qué sirve y avisa si el móvil no puede hablar; y «Cómo se hace» ya no lleva créditos ni enlaces (siguen en Ajustes → Acerca de FORJA).
+- **2026-12-29** · Publicada la beta.2 y comprobada en vivo. A petición del titular, FORJA se actualiza sola al volver a la app (beta.3).

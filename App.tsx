@@ -23,7 +23,7 @@ import { generarPlan, planCambia, referenciaSerie, rutinasTrasRehacer } from './
 import { dolorReciente } from './src/adaptacion';
 import { Coach } from './src/Coach';
 import { Comida } from './src/Comida';
-import { olvidarBorradores } from './src/Cocina';
+import { hayBorrador, olvidarBorradores } from './src/Cocina';
 import { Entreno } from './src/Entreno';
 import { RedDeSeguridad } from './src/Fallo';
 import { Progreso } from './src/Progreso';
@@ -36,7 +36,7 @@ import { Avisos, avisar } from './src/Avisos';
 import { Icono, NombreIcono } from './src/Iconos';
 import { useAtras } from './src/atras';
 import { Bienvenida, BannerVersion } from './src/Beta';
-import { EstadoVersion, comprobarVersion } from './src/version';
+import { EstadoVersion, actualizarSola, comprobarVersion, vueltaDeActualizar } from './src/version';
 import { campoALaVista, exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
@@ -195,7 +195,10 @@ function Forja() {
     (async () => {
       const inv = nubeActiva && !DEMO ? await capturarInvitacion() : null;
       setInvitacion(inv);
+      const vuelta = vueltaDeActualizar();
       if (inv) setPestana('arena');
+      else if (vuelta) setPestana(vuelta.pestana as Seccion);
+      if (vuelta?.actualizada) setTimeout(() => avisar('FORJA se ha actualizado. Lo nuevo está en Ajustes → Qué hay de nuevo.'), 800);
       const local = await cargar();
       // Con la sesión iniciada, lo de este dispositivo se enseña al instante, haya red o no. La nube se incorpora después, y hasta
       // entonces (`decidiendoSens`) no se sube nada.
@@ -241,13 +244,27 @@ function Forja() {
     bienvenidaBeta().then(setBienvenida);
     void copiaDanada().then(async (x) => setDanada(x && (await AsyncStorage.getItem(DANADO_VISTO).catch(() => null)) !== String(x.length) ? x : null));
   }, [hayDatos0]);
+  // Al volver a la app se actualiza sola, pero nunca a costa de lo que se esté haciendo: ni en mitad de un entreno, ni con algo
+  // abierto o a medio escribir, ni si el dispositivo no ha podido guardar. Entonces queda el aviso con su botón.
+  const seguro = useRef<{ si: boolean; pestana: string }>({ si: false, pestana: 'coach' });
+  useEffect(() => {
+    seguro.current = { si: !!datos && !datos.activo && !decidiendoSens && !pantallaCuenta && !salida && !sinSitio && !animo && !resumen, pestana };
+  });
   useEffect(() => {
     if (Platform.OS !== 'web' || __DEV__ || DEMO || typeof document === 'undefined') return;
-    const mirar = () => comprobarVersion().then((v) => v.hayNueva && setVersion(v));
+    const nadaAMedias = () =>
+      seguro.current.si && !hayBorrador() && !document.querySelector('[aria-modal="true"]') &&
+      ![...document.querySelectorAll<HTMLInputElement>('input, textarea')].some((x) => x === document.activeElement || (x.value && x.type !== 'checkbox' && x.type !== 'radio'));
+    const mirar = async (alVolver = false) => {
+      const v = await comprobarVersion();
+      if (!v.hayNueva || !v.publicada) return;
+      if (alVolver && nadaAMedias() && actualizarSola(v.publicada, seguro.current.pestana)) return;
+      setVersion(v);
+    };
     void mirar();
-    const alVolver = () => document.visibilityState === 'visible' && void mirar();
+    const alVolver = () => document.visibilityState === 'visible' && void mirar(true);
     document.addEventListener('visibilitychange', alVolver);
-    const t = setInterval(mirar, 30 * 60000);
+    const t = setInterval(() => void mirar(), 30 * 60000);
     return () => {
       document.removeEventListener('visibilitychange', alVolver);
       clearInterval(t);
