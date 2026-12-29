@@ -14,6 +14,10 @@ import { servir } from './servidor.mjs';
 
 const [cual, webs, salida, pedidas] = [process.argv[2], resolve(process.argv[3]), resolve(process.argv[4]), process.argv[5]];
 const PARTES = (pedidas ?? (['iphone', 'android'].includes(cual) ? 'uso,conexion,beta1,cuenta,instalada' : 'uso,conexion,beta1,cuenta')).split(',');
+// En el mensaje del commit: «[ios 27]» limita la pasada a ese iPhone y «[sin voz]» no toca el coach por voz.
+const soloIos = process.env.MENSAJE?.match(/\[ios (\d+)\]/)?.[1];
+if (soloIos && process.env.IOS && process.env.IOS !== soloIos) { console.log(`Omitido: la pasada es solo para iOS ${soloIos}.`); process.exit(0); }
+const sinVoz = /\[sin voz\]/.test(process.env.MENSAJE ?? '');
 const m = await motor(cual, salida);
 const tactil = m.tactil;
 
@@ -210,7 +214,7 @@ async function uso(p, donde) {
   await p.clic('Empezar', 0);
   if (await p.ve(/¿Cómo estás hoy\?/, 3000)) { await p.medir('Cómo estás hoy'); await p.clic('Empezar', -1); }
   prueba('el entreno empieza', await p.ve(/0 de \d+ series/));
-  if (nav.voz) await p.aria('Coach por voz');
+  if (nav.voz && !sinVoz) await p.aria('Coach por voz');
   await p.aria('Serie 1 hecha');
   prueba('al marcar una serie empieza el descanso', await p.ve(/Descanso\n/, 4000) && (await p.datos()).activo.ejercicios[0].series[0].hecha);
   const a = await p.js(`document.querySelector('[role=timer]').textContent`);
@@ -325,6 +329,7 @@ async function terminarDescanso(p, cuando) {
   await espera(2500);
   const l = p.s.de('sonido').slice(sonidos), f = p.s.de('sonido-fin');
   prueba(`suena al acabar el descanso (${cuando})`, l.length === 3 && l.every((x) => x.estado === 'running') && f.length && f.at(-1).reloj > l[0].reloj, { empieza: l, acaba: f.slice(-1) });
+  if (sinVoz) return sinComprobar(`voz al acabar el descanso (${cuando})`, 'pasada sin voz');
   if (!(await p.js(`'speechSynthesis' in window`))) return;
   const v = p.s.de('voz').slice(voces);
   if (v.some((x) => x.que === 'start')) prueba(`y el coach lo dice en voz alta (${cuando})`, v.some((x) => x.que === 'start' && /Fin del descanso/.test(x.texto)), v);
@@ -647,9 +652,41 @@ await parte('instalada', async () => {
   const abierta = cual === 'iphone' ? await instalarIphone(comun, p) : await instalarAndroid(comun, p, await abrirWeb(5205, 'beta2'));
   if (!abierta) return;
   await beta1(p, 'Instalada', { yaAbierta: true });
+  const alto = await p.js(`({ ventana: [innerWidth, innerHeight], pantalla: [screen.width, screen.height], app: document.getElementById('root').getBoundingClientRect().height })`);
+  if (cual === 'iphone') prueba('instalada, la beta.2 ocupa toda la pantalla, sin franja abajo', alto.ventana[1] === alto.pantalla[1] && alto.app === alto.pantalla[1], alto);
   await p.recargar('localStorage.clear()');
   await uso(p, 'Instalada');
   await conexion(p, 'Instalada', { siguiente: 'beta2b', marca: B });
+});
+// Solo si se pide, y la última porque puede dejar parado el navegador: ¿bloquea la página la voz del sistema? Sin nada de FORJA por medio.
+await parte('voz', async () => {
+  const p = await abrirWeb(5207, 'beta2');
+  await p.calibrar();
+  await p.js(`(() => {
+    const b = document.createElement('button');
+    b.textContent = 'Voz'; b.style.cssText = 'position:fixed;top:30%;left:10%;width:80%;height:30%;font-size:40px';
+    const avisar = (valor) => navigator.sendBeacon('/__sonda/apunte', JSON.stringify({ tipo: 'paso', valor }));
+    const paso = async (nombre, f) => {
+      avisar(nombre + ': empieza');
+      await new Promise((r) => setTimeout(r, 300));
+      const t0 = performance.now();
+      let x; try { x = f(); } catch (e) { x = String(e); }
+      avisar(nombre + ': la página ha estado parada ' + Math.round(performance.now() - t0) + ' ms' + (x === undefined ? '' : ' → ' + x));
+    };
+    b.onclick = async () => {
+      await paso('speak', () => { const u = new SpeechSynthesisUtterance('Hola'); u.lang = 'es-ES'; ['start', 'end', 'error'].forEach((q) => u.addEventListener(q, (e) => avisar('evento ' + q + ' ' + (e.error ?? '')))); speechSynthesis.speak(u); });
+      await paso('cancel', () => speechSynthesis.cancel());
+      await paso('getVoices', () => speechSynthesis.getVoices().length + ' voces');
+      avisar('fin');
+    };
+    document.body.append(b);
+  })()`);
+  const d = await p.js(`__sonda.apuntarA(document.querySelector('button'))`);
+  await m.tocar(d.x, d.y).catch((e) => nota('el toque no vuelve:', e.message.slice(0, 200)));
+  const acaba = await hasta(() => p.s.de('paso').includes('fin'), 240000);
+  nota('voz sin FORJA:', p.s.de('paso'));
+  prueba('la voz del sistema no deja parada la página (sin FORJA)', acaba && !p.s.de('paso').some((x) => +(x.match(/parada (\d+) ms/)?.[1] ?? 0) > 3000));
+  await foto('voz');
 });
 await m.cerrar();
 for (const s of abiertos) s.cerrar();

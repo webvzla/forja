@@ -119,6 +119,7 @@ jobs:
       - name: Comprobar
         env:
           CON_FOTO: '1'
+          IOS: ${{ matrix.ios }}
         run: node --import ./scripts/pruebas/registrar.mjs scripts/pruebas/dispositivos/comprobar.mjs iphone webs capturas $(node -p "process.env.PARTES || (process.env.MENSAJE || '').match(/\\[partes ([a-z0-9,]+)\\]/)?.[1] || ''")
       - name: Capturas (reducidas, dentro del registro)
         if: always()
