@@ -50,6 +50,7 @@ jobs:
     name: iPhone · ${{ matrix.modelo }} · iOS ${{ matrix.ios }}
     if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo iphone]') }}
     needs: compilar
+    continue-on-error: true # el resultado se lee en cada trabajo: sin esto, GitHub manda un correo de fallo por cada pasada
     strategy:
       fail-fast: false
       matrix:
@@ -135,6 +136,7 @@ jobs:
     name: Safari de macOS
     if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo safari]') }}
     needs: compilar
+    continue-on-error: true # el resultado se lee en cada trabajo: sin esto, GitHub manda un correo de fallo por cada pasada
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -167,6 +169,7 @@ jobs:
     name: Android ${{ matrix.api }} · Chrome
     if: ${{ !contains(github.event.head_commit.message, '[solo ') || contains(github.event.head_commit.message, '[solo android]') }}
     needs: compilar
+    continue-on-error: true # el resultado se lee en cada trabajo: sin esto, GitHub manda un correo de fallo por cada pasada
     strategy:
       fail-fast: false
       matrix:

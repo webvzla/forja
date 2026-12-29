@@ -47,7 +47,7 @@ También se ha comprobado que un navegador con la beta.1 instalada pasa a la bet
 
 ### En navegadores y móviles de verdad
 
-El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari de Mac y Chrome en emuladores de Android. Toca la pantalla, escribe con el teclado del sistema e instala la app. Se lanza al subir la rama `pruebas-dispositivos` (en el mensaje del commit, `[solo iphone]`, `[solo android]`, `[solo safari]` y `[partes uso,cuenta]` limitan la pasada). A veces GitHub no tiene Macs libres y cancela los trabajos a los 15 minutos: se relanzan.
+El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari de Mac y Chrome en emuladores de Android. Toca la pantalla, escribe con el teclado del sistema e instala la app. Se lanza al subir la rama `pruebas-dispositivos` (en el mensaje del commit, `[solo iphone]`, `[solo android]`, `[solo safari]` y `[partes uso,cuenta]` limitan la pasada). Una pasada con fallos no marca el flujo como fallido, para no llenar de correos al titular: hay que leer el resultado de cada trabajo. A veces GitHub no tiene Macs libres y cancela los trabajos a los 15 minutos: se relanzan a mano, sin insistir.
 
 | Dispositivo | Última pasada (2026-12-28) | Falta |
 |---|---|---|
@@ -55,7 +55,7 @@ El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari 
 | Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo (corregido, pasa), y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
 | iPhone SE, iOS 18 | 379 bien, 2 mal | Los dos miden la beta.1: dejaba 20 px vacíos abajo. La beta.2 instalada ocupa toda la pantalla (667 de 667) |
 | iPhone 17, iOS 26 | 376 bien, 4 mal | Dos, lo mismo (874 de 874 con la beta.2; la beta.1 dejaba 62 px). Uno, una cifra que no llegó al escribir la edad, y otro, un «Script error» sin origen al actualizar: ninguno se repite en las demás pasadas |
-| iPhone 18 Pro, iOS 27 | Se para siempre en el mismo punto | **Abierto.** Al tocar «Coach por voz» la página se queda parada. Se está mirando si es del simulador o de iOS 27 (parte `voz`, sin nada de FORJA). Hasta saberlo, no dar iOS 27 por bueno |
+| iPhone 18 Pro, iOS 27 | Se para siempre en el mismo punto | **Abierto.** Pasada pendiente de relanzar: `[solo iphone] [ios 27] [sin voz] [partes uso,conexion,beta1,cuenta,instalada,voz]`. Al tocar «Coach por voz» la página se queda parada. Se está mirando si es del simulador o de iOS 27 (parte `voz`, sin nada de FORJA). Hasta saberlo, no dar iOS 27 por bueno |
 | Safari de Mac | 158 bien, 3 mal | El Mac virtual de GitHub no lee ni un dibujo de 20×20 px sin nada de FORJA: ahí no se pueden probar tickets ni capturas. Falta un Mac de verdad |
 
 Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido dos veces):
@@ -107,3 +107,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-27** · Revisión de seguridad: cuenta, copias, política de contenido, dependencias y `avisar-opinion`. Batería de navegador nueva: `cuenta`. `main` no se ha tocado.
 - **2026-12-28** · Se une el trabajo de cálculos, seguridad y dispositivos. Arreglos al revisarlo: la captura de una opinión que se cierra a medio enviar, la copia sin conexión que Chrome tardaba en renovar, y los pasos para instalar en iOS 26 y 27. Las pruebas de adaptación ya no dependen del día de la semana. Prueba nueva: `entorno`, una cuenta en dos dispositivos. pruebas.forjagym.app sirve esta versión, aún sin base de datos.
 - **2026-12-28** · Con una red que no contesta, la app instalada se quedaba en blanco; ahora abre la copia guardada a los 3 segundos (`scripts/pwa.mjs`, comprobado en `pruebas:actualizacion`).
+- **2026-12-29** · La voz del coach, que ahora habla después de guardar la serie, pasa en iOS 26, Android 13 y Android 16 (145, 143 y 143 bien, ningún fallo). Falta repetirla en iOS 18.
