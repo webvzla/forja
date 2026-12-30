@@ -115,8 +115,8 @@ await prueba('en un reto, alguien que no es tu amigo y no se ha unido aparece an
   const [{ id }] = await rpc(ana, `select public.crear_reto('Con Caro', 'individual', 7, 'entrenos', 2, array[$1, $2]::uuid[]) as id`, [ben, caro]);
   const [{ r }] = await rpc(ben, `select public.mis_retos() as r`);
   const reto = r.find((x) => x.id === id);
-  const deCaro = reto.participantes.find((x) => x.id === caro);
-  igual(deCaro.apodo, 'Participante');
+  igual(reto.participantes.filter((x) => x.apodo === 'Participante').length, 1);
+  if (JSON.stringify(reto).includes(caro)) throw new Error('la respuesta lleva el identificador de alguien anónimo');
 });
 await prueba('apodos que suplantan a FORJA o con caracteres invisibles se rechazan', async () => {
   for (const a of ['FORJA Oficial', 'Soporte', 'admin', 'Ana​', 'A<b>', 'Ana@x']) {

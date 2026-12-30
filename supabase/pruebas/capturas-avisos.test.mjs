@@ -59,22 +59,23 @@ await prueba('límite de 10 capturas por persona', async () => {
   await subir(caro, `${caro}/${uuid()}.png`); // lo de otra persona no gasta mi cupo
 });
 
-console.log('Nadie lee, cambia ni borra por la API');
-await prueba('authenticated no ve ninguna captura (ni las suyas) ni puede listar', async () => {
-  igual((await rpc(ana, `select count(*)::int as n from storage.objects`))[0].n, 0);
-  igual((await rpc(ana, `select name from storage.objects where bucket_id = 'opiniones-adjuntos'`)).length, 0);
+console.log('Cada persona ve y borra solo lo suyo; nadie lo sustituye');
+await prueba('authenticated solo ve sus propias capturas (las necesita ver para poder borrarlas); sin sesión, ninguna', async () => {
+  const suyas = await rpc(ana, `select name from storage.objects`);
+  igual([suyas.length, suyas.every((x) => x.name.startsWith(`${ana}/`))], [3, true]);
+  igual((await rpc(dani, `select count(*)::int as n from storage.objects`))[0].n, 0, 'quien no ha subido nada');
   igual((await rpc(null, `select count(*)::int as n from storage.objects`))[0].n, 0, 'anon');
 });
-await prueba('no se pueden sustituir (upsert) ni borrar ni mover: no afecta a ninguna fila', async () => {
+await prueba('no se pueden sustituir (upsert) ni mover, ni borrar las de otra persona: no afecta a ninguna fila', async () => {
   const antes = (await objetos()).length;
   igual((await rpc(ana, `update storage.objects set name = name || 'x' returning id`)).length, 0);
-  igual((await rpc(ana, `delete from storage.objects returning id`)).length, 0);
+  igual((await rpc(ana, `delete from storage.objects where name not like $1 returning id`, [`${ana}/%`])).length, 0);
   igual((await rpc(null, `delete from storage.objects returning id`).catch(() => [])).length, 0);
   igual((await objetos()).length, antes);
 });
-await prueba('no hay ninguna política de lectura, cambio o borrado en storage.objects', async () => {
-  const p = (await db.query(`select cmd, roles::text from pg_policies where schemaname = 'storage' and tablename = 'objects'`)).rows;
-  igual(p, [{ cmd: 'INSERT', roles: '{authenticated}' }]);
+await prueba('políticas de storage.objects: subir, ver y borrar, las tres solo con sesión; ninguna de cambio', async () => {
+  const p = (await db.query(`select cmd, roles::text from pg_policies where schemaname = 'storage' and tablename = 'objects' order by cmd`)).rows;
+  igual(p, ['DELETE', 'INSERT', 'SELECT'].map((cmd) => ({ cmd, roles: '{authenticated}' })));
 });
 await prueba('mis_adjuntos_usados no la puede ejecutar anon', async () => {
   await falla(rpc(null, `select public.mis_adjuntos_usados()`), /permission denied/);

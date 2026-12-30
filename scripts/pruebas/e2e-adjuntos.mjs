@@ -275,7 +275,7 @@ try {
   const publica = await fetch(`${API}/storage/v1/object/public/opiniones-adjuntos/${ruta1.replace('opiniones-adjuntos/', '')}`);
   const conSesion = await fetch(`${API}/storage/v1/object/opiniones-adjuntos/${ruta1.replace('opiniones-adjuntos/', '')}`, { headers: { authorization: `Bearer ${token}` } });
   prueba('por URL pública el bucket privado no responde con la imagen', !publica.ok && /Bucket not found|not_found/.test(await publica.text()));
-  prueba('ni siquiera la propia persona puede leerla por la API', !conSesion.ok);
+  prueba('la app no la descarga nunca: el almacén simulado no la sirve', !conSesion.ok);
   prueba('en todo el uso, la app NO ha leído nada del almacén (solo subidas con POST)', !A.peticiones.some((p) => /storage\/v1/.test(p.url) && p.metodo !== 'POST' && p.metodo !== 'OPTIONS'), A.peticiones.filter((p) => /storage\/v1/.test(p.url)).map((p) => p.metodo + ' ' + p.url.slice(-40)));
   const mono = await A.js(`document.documentElement.scrollWidth <= innerWidth + 1`);
   prueba('la pantalla de ayuda con la captura no se desborda en móvil', mono === true);

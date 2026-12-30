@@ -87,7 +87,8 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 - [ ] Decidir si «Cerrar sesión» debe cerrarla en todos los dispositivos (como ahora) o solo en ese.
 - [ ] Captcha: la web ya lo admite (variable `EXPO_PUBLIC_CAPTCHA_SITEKEY`), falta crear la clave. Los pasos y su orden están en el `README.md`.
 - [ ] Completar el nombre del titular en `NOTICE.md` y hacer revisar los textos legales.
-- [ ] Las notas privadas que se le entregaron el 2026-12-26 y el 2026-12-27 (no están aquí porque este repositorio es público).
+- [x] Refuerzos de seguridad de la base de datos (migración 11): aplicados en `forja-prod` el 2026-12-30 y verificados.
+- [ ] Lo que queda de las notas privadas que se le entregaron (no están aquí porque este repositorio es público).
 - [ ] Copias de seguridad de la base de datos: están preparadas en un repositorio privado aparte, con el calendario desactivado.
 - [ ] Traer al repositorio la documentación que solo está en su ordenador, quitando antes los datos personales.
 
@@ -119,3 +120,4 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-29** · La voz del coach, que ahora habla después de guardar la serie, pasa en iOS 26, Android 13 y Android 16 (145, 143 y 143 bien, ningún fallo). Falta repetirla en iOS 18.
 - **2026-12-29** · El titular prueba la app en su iPhone y pide publicarla en forjagym.app. Dos cambios suyos: el botón del altavoz dice «Voz», explica para qué sirve y avisa si el móvil no puede hablar; y «Cómo se hace» ya no lleva créditos ni enlaces (siguen en Ajustes → Acerca de FORJA).
 - **2026-12-29** · Publicada la beta.2 y comprobada en vivo. A petición del titular, FORJA se actualiza sola al volver a la app (beta.3).
+- **2026-12-30** · Migración 11 (`20261227000011_refuerzos.sql`) aplicada en `forja-prod` con el permiso del titular, con el nombre `refuerzos`. Antes se comprobó que las nueve funciones que reemplaza eran las de las migraciones 1-10, y al acabar, que quedaron idénticas a las probadas; `verificacion-produccion.sql` da todo OK y no cambia el número de cuentas, datos ni opiniones. No se ha usado la app con una cuenta real después. En producción hay además cuatro migraciones del 3-dic-2026 que no están aquí: `endurecer_temp_v2`, `supresiones_automaticas`, `borrar_mis_capturas` (las mismas dos políticas de capturas que la 11) y `supresiones_en_copias`. La vuelta atrás de la 11 no debe quitar esas dos políticas.

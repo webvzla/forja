@@ -1,5 +1,5 @@
 -- © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
--- Comprobaciones de SOLO LECTURA para el proyecto de PRODUCCIÓN, después de aplicar las migraciones 1-10.
+-- Comprobaciones de SOLO LECTURA para el proyecto de PRODUCCIÓN, después de aplicar las migraciones 1-11.
 -- `copias_exportar` (copias por API) se instala aparte, fuera de este repositorio público; si existe, estas comprobaciones lo tienen en cuenta.
 -- No cambia nada. Cada fila debe tener estado OK. Se prueba también contra un Postgres real en memoria con las migraciones
 -- reales (supabase/pruebas/verificacion.test.mjs) para que lo que aquí se espera sea exactamente lo que dan las migraciones.
@@ -45,13 +45,15 @@ from (
   union all select 15, 'Bucket de capturas: existe, es PRIVADO, 2 MB y solo JPG/PNG/WebP (debe ser 1)',
          (select count(*) from storage.buckets where id = 'opiniones-adjuntos' and not public and file_size_limit = 2097152
             and allowed_mime_types @> array['image/jpeg', 'image/png', 'image/webp'] and array_length(allowed_mime_types, 1) = 3)::text, '1'
-  union all select 16, 'Políticas de storage.objects del bucket de capturas: solo 1, de INSERT y para authenticated (debe ser 1/1)',
-         (select count(*) || '/' || count(*) filter (where cmd = 'INSERT' and roles = '{authenticated}')
+  union all select 16, 'Políticas de storage.objects del bucket de capturas: subir, ver y borrar, para authenticated y solo la carpeta propia (debe ser 3/3)',
+         (select count(*) || '/' || count(*) filter (where cmd in ('INSERT', 'SELECT', 'DELETE') and roles = '{authenticated}'
+             and coalesce(with_check, qual) like '%foldername(name))[1] = %auth.uid()%')
             from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname <> 'copias_leer_adjuntos'
-              and (coalesce(qual, '') like '%opiniones-adjuntos%' or coalesce(with_check, '') like '%opiniones-adjuntos%')), '1/1'
-  union all select 17, 'Políticas de storage.objects que permiten LEER, cambiar o borrar (SELECT/UPDATE/DELETE/ALL), aparte de la de copias (debe ser 0)',
+              and (coalesce(qual, '') like '%opiniones-adjuntos%' or coalesce(with_check, '') like '%opiniones-adjuntos%')), '3/3'
+  union all select 17, 'Políticas de storage.objects que permiten leer, cambiar o borrar algo más que las capturas propias, aparte de la de copias (debe ser 0)',
          (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and cmd in ('SELECT', 'UPDATE', 'DELETE', 'ALL')
-            and policyname <> 'copias_leer_adjuntos')::text, '0'
+            and policyname <> 'copias_leer_adjuntos'
+            and not (cmd in ('SELECT', 'DELETE') and roles = '{authenticated}' and qual like '%opiniones-adjuntos%' and qual like '%foldername(name))[1] = %auth.uid()%'))::text, '0'
   union all select 19, 'La política de copias (si existe) solo permite descargar y solo con la credencial de copias (debe ser 0 sin ella o 1)',
          (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'copias_leer_adjuntos'
             and cmd = 'SELECT' and qual like '%copias_api.autorizado()%' and qual like '%storage.operation()%')::text,

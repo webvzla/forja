@@ -68,29 +68,7 @@ await pasar({
     prueba('en un móvil lento también se pide la contraseña nueva', /Guardar contraseña/.test(await d.texto()), (await d.texto()).slice(0, 200));
   },
 
-  'borrar la cuenta cuando el almacén no deja borrar capturas': async () => {
-    await sql(`drop policy if exists "prueba: ver lo mío" on storage.objects`);
-    await sql(`drop policy if exists "prueba: borrar lo mío" on storage.objects`);
-    const d = await dispositivo('borrar-1');
-    const s = await cuenta('cuenta2@prueba.local');
-    await sql(`insert into storage.objects (bucket_id, name) values ('opiniones-adjuntos', $1), ('opiniones-adjuntos', $2)`, [`${s.user.id}/${randomUUID()}.png`, `${s.user.id}/${randomUUID()}.jpg`]);
-    await d.conSesion(s, demo);
-    await d.ir();
-    await d.ve(/Tu coach/);
-    await hasta(async () => (await nube(s.user.id))?.sesiones?.length, 15000);
-    await pedirBorrado(d);
-    prueba('avisa de que quedan capturas sin borrar, y aún no se ha borrado nada', (await d.ve(/2 capturas/, 10000)) && (await existe(s.user.id)), (await d.texto()).slice(-300));
-    await d.clic('Cancelar', -1);
-    prueba('si se cancela, la cuenta sigue', (await existe(s.user.id)) && /Tu coach/.test(await d.texto()));
-    await pedirBorrado(d);
-    await d.ve(/2 capturas/, 10000);
-    await d.clic('Borrar la cuenta igualmente');
-    prueba('si se insiste, se borra la cuenta', (await d.ve(/Entra en tu cuenta/, 10000)) && !(await existe(s.user.id)));
-  },
-
   'borrar la cuenta con sus capturas': async () => {
-    await sql(`create policy "prueba: ver lo mío" on storage.objects for select to authenticated using ((storage.foldername(name))[1] = (select auth.uid())::text)`);
-    await sql(`create policy "prueba: borrar lo mío" on storage.objects for delete to authenticated using ((storage.foldername(name))[1] = (select auth.uid())::text)`);
     const d = await dispositivo('borrar-2');
     const s = await cuenta('cuenta3@prueba.local');
     const otra = await cuenta('cuenta4@prueba.local');
@@ -112,7 +90,6 @@ await pasar({
     prueba('en el dispositivo no queda nada de esa persona', quedan === '[]', quedan);
   },
 
-  // Va después del caso anterior: usa sus permisos para ver y borrar lo propio en el almacén.
   'cerrar «Ayuda y opiniones» a medio enviar': async () => {
     const d = await dispositivo('opinion');
     const s = await cuenta('cuenta8@prueba.local');
@@ -188,5 +165,25 @@ await pasar({
     await d.clic('Borrar los datos apartados');
     await d.clic('Borrarlos');
     prueba('al borrarlos ya no quedan en el dispositivo', (await d.guardado(APARTADOS)) === null && !/datos apartados/.test(await d.texto()));
+  },
+  // Va la última: quita los permisos de la migración 11 y los casos anteriores los necesitan.
+  'borrar la cuenta cuando el almacén no deja borrar capturas': async () => {
+    await sql(`drop policy if exists "opiniones-adjuntos: ver solo mi carpeta" on storage.objects`);
+    await sql(`drop policy if exists "opiniones-adjuntos: borrar solo mi carpeta" on storage.objects`);
+    const d = await dispositivo('borrar-1');
+    const s = await cuenta('cuenta2@prueba.local');
+    await sql(`insert into storage.objects (bucket_id, name) values ('opiniones-adjuntos', $1), ('opiniones-adjuntos', $2)`, [`${s.user.id}/${randomUUID()}.png`, `${s.user.id}/${randomUUID()}.jpg`]);
+    await d.conSesion(s, demo);
+    await d.ir();
+    await d.ve(/Tu coach/);
+    await hasta(async () => (await nube(s.user.id))?.sesiones?.length, 15000);
+    await pedirBorrado(d);
+    prueba('avisa de que quedan capturas sin borrar, y aún no se ha borrado nada', (await d.ve(/2 capturas/, 10000)) && (await existe(s.user.id)), (await d.texto()).slice(-300));
+    await d.clic('Cancelar', -1);
+    prueba('si se cancela, la cuenta sigue', (await existe(s.user.id)) && /Tu coach/.test(await d.texto()));
+    await pedirBorrado(d);
+    await d.ve(/2 capturas/, 10000);
+    await d.clic('Borrar la cuenta igualmente');
+    prueba('si se insiste, se borra la cuenta', (await d.ve(/Entra en tu cuenta/, 10000)) && !(await existe(s.user.id)));
   },
 }, { aLaVez: 1 });
