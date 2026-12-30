@@ -4,7 +4,7 @@
 
 ## En una frase
 
-FORJA está publicada en https://forjagym.app como beta (de la `1.0.0-beta.2` a la `beta.4` el 2026-12-29 y la `beta.5` el 2026-12-30), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
+FORJA está publicada en https://forjagym.app como beta (de la `1.0.0-beta.2` a la `beta.4` el 2026-12-29 y la `beta.5` y la `beta.6` el 2026-12-30), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -29,7 +29,7 @@ Probada en Chromium y en WebKitGTK (el motor de Safari en Linux): suena al tocar
 
 ## Qué trae la 1.0.0-beta.6
 
-Pedido por el titular: al entrar en Arena, quien aún tiene el apodo automático («Atleta-1A2B») ve la pantalla «Elige tu apodo». Se puede dejar para luego y cambiarlo después desde el Top o desde Amigos. Además, el ranking ya no espera más de 4 s a que se envíe lo pendiente con mala cobertura. Pruebas: `npm run pruebas:web -- apodo` y `scripts/pruebas/arena-cola.test.mjs`.
+Pedido por el titular: al entrar en Arena, quien aún tiene el apodo automático («Atleta-1A2B») ve la pantalla «Elige tu apodo». Se puede dejar para luego y cambiarlo después desde el Top o desde Amigos. Además, el ranking ya no espera más de 4 s a que se envíe lo pendiente con mala cobertura. Pruebas: `npm run pruebas:web -- apodo` y `scripts/pruebas/arena-cola.test.mjs`. Publicada el 2026-12-30 (commit `be055a8`) y comprobada en vivo sin cuenta; con una cuenta real solo la puede confirmar el titular o alguien que aún tenga el apodo automático.
 
 ## La web publicada
 
