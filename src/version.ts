@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.4';
+export const VERSION = '1.0.0-beta.5';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -12,6 +12,15 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
+  {
+    version: '1.0.0-beta.5',
+    fecha: '2026-12-30',
+    titulo: 'El coach se oye también en silencio',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Si tienes el móvil en silencio y no oyes al coach, toca «Voz» en el entreno y después «No la oigo». FORJA usará su propia voz, que suena igual. Si tienes música puesta, la parará.' },
+      { tipo: 'mejora', texto: 'Al activar la voz, FORJA te pregunta si la has oído.' },
+    ],
+  },
   {
     version: '1.0.0-beta.4',
     fecha: '2026-12-29',

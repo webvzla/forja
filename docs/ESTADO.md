@@ -4,7 +4,7 @@
 
 ## En una frase
 
-FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2`, `beta.3` y `beta.4`, todas del 2026-12-29), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
+FORJA está publicada en https://forjagym.app como beta (de la `1.0.0-beta.2` a la `beta.4` el 2026-12-29 y la `beta.5` el 2026-12-30), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -21,9 +21,13 @@ FORJA está publicada en https://forjagym.app como beta (`1.0.0-beta.2`, `beta.3
 
 Rediseño: mancuerna del día en Coach, fondo negro, letra de rótulo en cifras y titulares, colores por meta y tarjetas más limpias en todas las pantallas. No cambia ninguna regla de cálculo ni el formato de los datos. Los motivos, en [`DECISIONES.md`](DECISIONES.md). Falta verlo en un iPhone de verdad (Safari), sobre todo la letra y la animación de los discos.
 
+## Qué trae la 1.0.0-beta.5
+
+El coach por voz se oye también con el móvil en silencio, con una voz grabada propia que elige la persona. Confirmado por el titular en su iPhone: la voz del sistema funciona al quitar el silencio. Falta que confirme la grabada.
+
 ## La web publicada
 
-Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
+Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.4` es el commit `ee78833`, la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
 
 ## Cómo publicar una mejora
 
@@ -74,7 +78,7 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 ## Espera al titular
 
 - [ ] Opcional: preparar `forja-dev` con el SQL que se le ha entregado, si algún día quiere cuentas en pruebas.forjagym.app.
-- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. El 2026-12-29 avisó de que la voz del coach no se oye en su iPhone; falta saber si estaba en silencio, la versión de iOS y qué aviso sale ahora.
+- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. La voz del coach ya la oye al quitar el silencio (2026-12-30); falta que pruebe la grabada con el iPhone en silencio («Voz» → «No la oigo») y diga la versión de iOS.
 - [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Leer los cambios en Privacidad (versión 3 de los textos): qué pasa con las capturas al borrar la cuenta y con las copias de un dispositivo compartido.
 - [ ] Desplegar la función `avisar-opinion` actualizada: primero en `forja-dev` (enviar una opinión y ver que llega el aviso) y después en producción.

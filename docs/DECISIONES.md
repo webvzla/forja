@@ -2,6 +2,16 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-30 · El coach se oye con el iPhone en silencio (beta.5)
+
+El titular activó la voz y no oía nada: tenía el iPhone en silencio, y al quitarlo funcionó. Safari calla en silencio el pitido (Web Audio) y la voz del sistema, y una página no puede saber si el móvil está en silencio. Un `<audio>` normal sí suena.
+
+- **FORJA pregunta «¿Me has oído?»** al activar la voz, y al marcar la primera serie si aún no se ha contestado. Es la única manera de saberlo. La respuesta se guarda en el dispositivo (`mi-gym:voz-modo`), no en la cuenta.
+- **Si no se oye, usa una voz grabada propia** (`src/voz.ts`): une piezas en una sola grabación y la toca con un `<audio>`, con el pitido incluido. Pesa 1,5 MB, se baja solo si se elige y queda guardada para usarla sin conexión.
+- **No es la de todos** porque el iPhone para la música al sonar un `<audio>`, y no la reanuda. La voz del móvil no la corta. Por eso elige la persona, y se le avisa.
+- **La voz es de Kokoro-82M** (Apache 2.0, locutor `em_alex`), sin servicios de pago. Se probaron dos voces de Piper: una se entendía mal en palabras sueltas y la otra parte de un modelo con licencia menos clara. Un reconocedor de voz comprueba cada pieza al generarla (`scripts/voz/generar.py`).
+- **Al añadir un ejercicio al catálogo** hay que grabar su nombre: `voz.test.mjs` falla si falta. De los que escribe la persona se dice «Siguiente ejercicio».
+
 ## 2026-12-29 · Aspecto de la beta.4: la mancuerna del día
 
 El titular pidió que FORJA recordara a la app Fitness de Apple, con apariencia propia. Se toma la idea (el día de un vistazo, cifras grandes, fondo negro) y no sus formas: nada de anillos.

@@ -693,6 +693,38 @@ await parte('voz', async () => {
   prueba('la voz del sistema no deja parada la página (sin FORJA)', acaba && !p.s.de('paso').some((x) => +(x.match(/parada (\d+) ms/)?.[1] ?? 0) > 3000));
   await foto('voz');
 });
+// Solo si se pide: la voz grabada, que es la que se oye con el iPhone en silencio. Aquí no se puede oír, pero sí ver que el navegador la deja sonar.
+await parte('grabada', async () => {
+  const p = await abrirWeb(5208, 'beta2');
+  await p.sembrar();
+  await p.calibrar();
+  await p.abrir();
+  await p.ve(/Tu coach/, 60000);
+  await p.clic('Empezar', 0);
+  if (await p.ve(/¿Cómo estás hoy\?/, 3000)) await p.clic('Empezar', -1);
+  await p.ve(/0 de \d+ series/);
+  // Con una voz del móvil que no hace nada: si es de verdad, el simulador puede quedarse parado.
+  await p.js(`(() => { Object.getPrototypeOf(speechSynthesis).speak = () => {}; return 1; })()`);
+  await p.aria('Coach por voz');
+  prueba('pregunta si se oye la voz', await p.ve(/No la oigo/));
+  await foto('voz-pregunta');
+  await p.clic('No la oigo');
+  const sonadas = () => p.s.de('grabada').filter((x) => x.que === 'suena');
+  prueba('al tocar «No la oigo» suena el pitido y después la voz de FORJA', !!(await hasta(() => sonadas().length === 2, 20000)) && sonadas()[1].dura > 2, p.s.de('grabada'));
+  await p.ve(/suena aunque el móvil esté en silencio/);
+  await foto('voz-grabada');
+  await p.aria('Serie 1 hecha');
+  prueba('al marcar una serie, suena', !!(await hasta(() => sonadas().length === 3, 8000)), p.s.de('grabada'));
+  for (let i = 0; i < 20; i++) {
+    const [min, seg] = (await p.js(`document.querySelector('[role=timer]')?.textContent ?? '0:00'`)).split(':').map(Number);
+    if (min * 60 + seg <= 20) break;
+    await p.aria('Quitar 15 segundos');
+  }
+  // Lo importante: aquí nadie toca la pantalla, y el iPhone solo deja sonar a lo que ya empezó con un toque.
+  prueba('al acabar el descanso suena sola, sin tocar nada', !!(await hasta(() => sonadas().length === 4, 40000)) && sonadas()[3].dura > 4, p.s.de('grabada'));
+  prueba('y llega hasta el final', !!(await hasta(() => p.s.de('grabada').some((x) => x.que === 'fin' && x.dura > 4), 15000)), p.s.de('grabada'));
+  p.sinErrores('voz grabada');
+});
 await m.cerrar();
 for (const s of abiertos) s.cerrar();
 console.log(`\n${m.nombre} · ${m.version}\n${bien} comprobaciones correctas, ${mal} fallos${noComprobado.length ? `, ${noComprobado.length} sin comprobar:\n  – ${noComprobado.join('\n  – ')}` : ''}`);

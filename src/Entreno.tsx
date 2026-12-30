@@ -6,7 +6,8 @@ import { FichaEjercicio } from './Academia';
 import { alternativas, pesoSugerido, referenciaSerie } from './reglas';
 import { Aviso, Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, rotulo, tam } from './ui';
 import { Discos } from './Extras';
-import { callar, esConBarra, hablar, hayVoz } from './calculos';
+import { esConBarra } from './calculos';
+import { FRASE_ACTIVADA, FRASE_TODO, Modo, callar, decir, fraseFin, fraseHecha, hayVoz, hayVozDelMovil, modoVoz, ponerModoVoz, prepararVoz, textoVoz } from './voz';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -98,16 +99,15 @@ export function Entreno(p: {
   })();
 
   // Coach por voz: dice cuál es la siguiente serie al acabar el descanso.
-  function anunciarSiguiente() {
-    const q = siguiente;
-    if (!q) return hablar('Fin del descanso. Has terminado todas las series, ¡buen trabajo!', siCalla);
-    hablar(`Fin del descanso. ${q.nombre}, serie ${q.j + 1}${q.kg > 0 ? `, ${String(q.kg).replace('.', ' coma ')} kilos` : ''}, ${q.reps} repeticiones.`, siCalla);
-  }
+  const anunciarSiguiente = () => decir(fraseFin(siguiente && { ...siguiente, serie: siguiente.j + 1 }), siCalla);
   const siCalla = (fallo: string | null) => { if (fallo) setAvisoVoz({ fallo }); };
   const probarVoz = () => {
     setAvisoVoz({ fallo: null });
-    hablar('Coach por voz activado. Te aviso al acabar cada descanso.', siCalla);
+    decir(FRASE_ACTIVADA, siCalla);
   };
+  const cambiarVoz = (m: Modo) => { ponerModoVoz(m); probarVoz(); };
+  const grabada = !!p.voz && modoVoz() === 'grabada'; // suena aunque el móvil esté en silencio, y lleva el pitido dentro
+  useEffect(() => { if (grabada) prepararVoz().catch(() => {}); }, [grabada]); // sin conexión se avisa al ir a hablar
   // Se cuenta contra una hora de fin, así no se desajusta si el móvil se bloquea.
   const restante = a.finDescanso ? Math.ceil((a.finDescanso - ahora) / 1000) : null;
   useEffect(() => {
@@ -115,7 +115,7 @@ export function Entreno(p: {
       avisado.current = false;
     } else if (restante <= 0 && !avisado.current) {
       avisado.current = true;
-      avisoFinDescanso();
+      if (!grabada) avisoFinDescanso();
       if (p.voz) anunciarSiguiente();
       setRecienTerminado(true);
       p.onCambio({ ...a, finDescanso: null });
@@ -143,10 +143,10 @@ export function Entreno(p: {
     });
 
   const marcar = (i: number, j: number) => {
-    prepararSonido();
+    if (!grabada) prepararSonido();
     void pantalla.pedir();
     setUltimo(i);
-    setAvisoVoz(null);
+    setAvisoVoz(p.voz && !modoVoz() && !a.ejercicios[i].series[j].hecha ? { fallo: null } : null); // hasta que diga si la oye, se le pregunta
     const x = a.ejercicios[i];
     const s = x.series[j];
     if (s.hecha) return editarSerie(i, j, { hecha: false });
@@ -155,7 +155,7 @@ export function Entreno(p: {
     const reps = s.reps || ref.reps;
     const seg = x.descanso ?? p.descanso;
     const ultima = hechas + 1 === total; // tras la última no hay nada para lo que descansar
-    if (p.voz) hablar(ultima ? 'Has terminado todas las series, ¡buen trabajo!' : `Serie hecha. Descansa ${seg >= 60 && seg % 60 === 0 ? `${seg / 60} ${seg === 60 ? 'minuto' : 'minutos'}` : `${seg} segundos`}.`);
+    if (p.voz) decir(ultima ? FRASE_TODO : fraseHecha(seg), siCalla);
     setDuracion(seg);
     setRecienTerminado(false);
     p.onCambio({
@@ -239,15 +239,20 @@ export function Entreno(p: {
           <Barra valor={hechas} max={total} alto={8} color={completo ? c.verde : undefined} etiqueta="Series hechas de este entreno" />
           {avisoVoz && p.voz ? (
             <View style={{ gap: 6 }}>
-              <Aviso
-                tipo={avisoVoz.fallo ? 'error' : 'info'}
-                texto={avisoVoz.fallo
-                  ? `Tu móvil no ha podido hablar (${avisoVoz.fallo}). El entreno sigue igual: verás el descanso y la siguiente serie en pantalla.`
-                  : 'Al marcar una serie te digo cuánto descansar y, al acabar, qué ejercicio, kilos y repeticiones tocan. ¿No oyes nada? Sube el volumen y quita el modo silencio del móvil.'}
-              />
-              <View style={[e.fila, { justifyContent: 'flex-end' }]}>
-                <Pildora chica tipo="neutro" texto="Repetir" etiqueta="Repetir la prueba de voz" onPress={probarVoz} />
-                <Pildora chica tipo="neutro" texto="Vale" etiqueta="Cerrar el aviso de la voz" onPress={() => setAvisoVoz(null)} />
+              <Aviso tipo={avisoVoz.fallo ? 'error' : 'info'} texto={textoVoz(avisoVoz.fallo, grabada)} />
+              <View style={[e.fila, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
+                {grabada ? (
+                  <>
+                    {hayVozDelMovil() ? <Pildora chica tipo="neutro" texto="Voz del móvil" onPress={() => cambiarVoz('sistema')} /> : null}
+                    <Pildora chica tipo="neutro" texto="Repetir" etiqueta="Repetir la prueba de voz" onPress={probarVoz} />
+                    <Pildora chica tipo="neutro" texto="Vale" etiqueta="Cerrar el aviso de la voz" onPress={() => setAvisoVoz(null)} />
+                  </>
+                ) : (
+                  <>
+                    <Pildora chica texto={avisoVoz.fallo ? 'Usar la voz de FORJA' : 'No la oigo'} onPress={() => cambiarVoz('grabada')} />
+                    <Pildora chica tipo="neutro" texto={avisoVoz.fallo ? 'Ahora no' : 'Sí, la oigo'} onPress={() => { if (!avisoVoz.fallo) ponerModoVoz('sistema'); setAvisoVoz(null); }} />
+                  </>
+                )}
               </View>
             </View>
           ) : null}

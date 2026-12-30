@@ -8,7 +8,8 @@ import { mkdirSync } from 'node:fs';
 
 import { datosIniciales } from '../../src/datos.ts';
 import { fusionarProgreso } from '../../src/sincronizacion.ts';
-import { calcularXp } from '../../src/xp.ts';
+import { calcularXp } from '../../src/xp.ts';
+
 import { NOVEDADES, VERSION } from '../../src/version.ts';
 import { CHROME, OPCIONES_CHROME } from './chrome.mjs';
 
@@ -113,19 +114,33 @@ try {
     window.dichas = []; window.vozComo = 'habla';
     const s = { speaking: false, pending: false, cancel() {}, speak(u) { dichas.push(u.text); if (vozComo === 'habla') setTimeout(() => u.onstart?.({}), 50); if (vozComo === 'error') setTimeout(() => u.onerror?.({ error: 'synthesis-failed' }), 50); } };
     Object.defineProperty(window, 'speechSynthesis', { value: s, configurable: true });
+    // Y se apunta lo que suena de la voz grabada: cuánto dura y si el móvil ha dejado que suene.
+    window.grabadas = []; const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { const g = { src: this.src }; grabadas.push(g); this.addEventListener('loadedmetadata', () => { g.dura = this.duration; }, { once: true }); return play.call(this).then(() => { g.suena = true; }, (e) => { g.fallo = e.name; throw e; }); };
+    window.osciladores = 0; const osc = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { osciladores++; return osc.call(this); };
     return 1;
   })()`);
   await A.clic('Coach por voz', 0, true);
   await espera(400);
   t = await A.texto();
-  prueba('coach por voz: al activarlo habla y explica para qué sirve y qué hacer si no se oye', (await A.js('dichas.length')) === 1 && /te digo cuánto descansar/.test(t) && /quita el modo silencio/.test(t));
+  prueba('coach por voz: al activarlo habla, explica para qué sirve, avisa del modo silencio y pregunta si se oye', (await A.js('dichas.length')) === 1 && /Te digo cuánto descansar/.test(t) && /iPhone en silencio/.test(t) && /No la oigo/.test(t) && /Sí, la oigo/.test(t));
+  const reactivar = async () => { await A.clic('Coach por voz', 0, true); await A.clic('Coach por voz', 0, true); };
   await A.js(`(vozComo = 'error', 1)`);
-  await A.clic('Repetir la prueba de voz', 0, true);
+  await reactivar();
   prueba('coach por voz: si el móvil da error, lo dice con su motivo', await A.esperar(/no ha podido hablar \(synthesis-failed\)/, 3000));
   await A.js(`(vozComo = 'calla', 1)`);
-  await A.clic('Repetir la prueba de voz', 0, true);
-  prueba('coach por voz: si el móvil se calla sin dar error, también lo dice', await A.esperar(/no ha podido hablar \(sin-respuesta\)/, 8000));
+  await reactivar();
+  prueba('coach por voz: si el móvil se calla sin dar error, también lo dice y ofrece la voz de FORJA', await A.esperar(/no ha podido hablar \(sin-respuesta\)[\s\S]*Usar la voz de FORJA/, 8000));
   await A.js(`(vozComo = 'habla', 1)`);
+  await reactivar();
+  await espera(300);
+  const delMovil = await A.js('dichas.length');
+  await A.clic('No la oigo');
+  const deja = (cond, ms = 6000) => A.js(`new Promise((r) => { const t = Date.now(); (function mira() { if (${cond}) return r(true); if (Date.now() - t > ${ms}) return r(false); setTimeout(mira, 100); })(); })`);
+  prueba('voz grabada: al decir «No la oigo» suena enseguida un pitido y después la frase de FORJA', await deja(`grabadas.length === 2 && grabadas.every((g) => g.suena) && grabadas[0].dura < 1 && grabadas[1].dura > 2`), await A.js('grabadas'));
+  t = await A.texto();
+  prueba('voz grabada: dice que suena en silencio y que para la música, y ya no usa la del móvil', /suena aunque el móvil esté en silencio/.test(t) && /música puesta, se parará/.test(t) && (await A.js('dichas.length')) === delMovil, t.slice(0, 500));
+  prueba('voz grabada: queda guardada para usarla sin conexión', await A.js(`caches.open('voz-forja').then((c) => c.keys()).then((k) => k.length === 1 && /voz\\/coach-/.test(k[0].url))`));
   await A.js(`(document.querySelector('[aria-label^="Cómo se hace"]').click(), 1)`);
   prueba('la ficha del ejercicio enseña cómo se hace', await A.esperar(/Paso a paso/i, 5000));
   prueba('la ficha del ejercicio no lleva créditos, enlaces ni avisos de vídeo', !/CC BY-SA|Origen de la|Greg Priday|aún no hay vídeo/i.test(await A.texto()));
@@ -134,7 +149,19 @@ try {
   prueba('la ficha se cierra y se vuelve al entreno', !/Paso a paso/i.test(await A.texto()));
   await A.clic('Serie 1 hecha', 0, true);
   await espera(400);
-  prueba('coach por voz: al marcar una serie dice cuánto descansar y quita el aviso', /^Serie hecha\. Descansa /.test(await A.js('dichas.at(-1)')) && !/no ha podido hablar/.test(await A.texto()), await A.js('dichas'));
+  prueba('voz grabada: al marcar una serie suena una sola frase y se quita el aviso', (await deja('grabadas.length === 3 && grabadas[2].suena && grabadas[2].dura > 1.5')) && !/suena aunque el móvil/.test(await A.texto()), await A.js('grabadas'));
+  for (let i = 0; i < 12 && /−15 s/.test(await A.texto()); i++) { await A.clic('−15 s'); await espera(150); }
+  prueba('voz grabada: al acabar el descanso suenan el pitido y la siguiente serie en la misma grabación', (await deja('grabadas.length === 4 && grabadas[3].suena && grabadas[3].dura > 4')) && (await A.js('osciladores')) === 0, await A.js('[grabadas, osciladores]'));
+  await A.clic('Coach por voz', 0, true);
+  await A.clic('Coach por voz', 0, true);
+  prueba('voz grabada: el móvil recuerda la elección y deja volver a la suya', await A.esperar(/Voz del móvil/, 3000));
+  await A.clic('Voz del móvil');
+  await espera(300);
+  prueba('voz del móvil: al volver a ella habla y pregunta otra vez', (await A.js('dichas.length')) === delMovil + 1 && /No la oigo/.test(await A.texto()));
+  await A.clic('Sí, la oigo');
+  await A.clic('Serie 2 hecha', 0, true);
+  await espera(400);
+  prueba('voz del móvil: al marcar una serie dice cuánto descansar y no vuelve a preguntar', /^Serie hecha\. Descansa /.test(await A.js('dichas.at(-1)')) && !/No la oigo/.test(await A.texto()), await A.js('dichas'));
   await A.clic('Coach por voz', 0, true);
   await A.clic('Terminar', 0);
   await A.clic('Terminar y guardar');
@@ -150,7 +177,7 @@ try {
   prueba('XP: un entreno = 10 XP (la fórmula de ARENA), nivel FORJA sigue en Chispa 1', /10 XP · faltan 40/.test(t) && /Chispa · Nivel 1/.test(t), t.match(/[\d.]+ XP[^\n]*/)?.[0]);
   prueba('la sugerencia sigue sin datos (no se inventa nada con un solo entreno)', /Necesito al menos 3 semanas completas/.test(t));
   prueba('la misión «Entrenar hoy» se marca hecha sola', /Entreno guardado\. ¡Buen trabajo!/.test(t));
-  prueba('la mancuerna del día cuenta la serie hecha', /Entreno: 1 (de \d+ series|serie)\./.test(await mancuerna()), await mancuerna());
+  prueba('la mancuerna del día cuenta las series hechas', /Entreno: 2 (de \d+ )?series\./.test(await mancuerna()), await mancuerna());
   await A.js(`(document.querySelector('[aria-label$="Apuntar en Comida"]').click(), 1)`);
   prueba('tocar Proteína o Agua lleva a Comida', await A.esperar(/Comida de hoy/, 3000));
   await A.clic('+ 250 ml');
