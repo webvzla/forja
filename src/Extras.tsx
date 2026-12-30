@@ -7,7 +7,7 @@ import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { Datos, claveDia, formatoNum, pesoMaximo } from './datos';
 import { Medalla, Musculo, NOMBRE_MUSCULO, discosPorLado, musculosSemana } from './calculos';
 import { inicioSemana, nutricion, sumarDias } from './reglas';
-import { Campo, Chip, Dialogo, Encabezado, Pildora, Tarjeta, c, tam } from './ui';
+import { Campo, Chip, Dialogo, Encabezado, Pildora, Tarjeta, c, rotulo, tam } from './ui';
 import { compartirArchivo } from './web';
 
 export const miles = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 2 });
@@ -68,7 +68,7 @@ export function MapaMuscular({ d }: { d: Datos }) {
   const olvidados = (Object.keys(series) as Musculo[]).filter((m) => series[m] < 2).map((m) => NOMBRE_MUSCULO[m].toLowerCase());
   return (
     <Tarjeta>
-      <Encabezado estilo={e.titulo}>🫀 Tus músculos esta semana</Encabezado>
+      <Encabezado estilo={e.titulo}>Tus músculos esta semana</Encabezado>
       <View style={{ flexDirection: 'row' }} aria-hidden>
         <Cuerpo piezas={DELANTE} series={series} titulo="Delante" />
         <Cuerpo piezas={DETRAS} series={series} titulo="Detrás" />
@@ -106,7 +106,7 @@ function Barras({ valores, etiquetas, destacar, alto = 110, sufijo = '' }: { val
     <Svg width="100%" height={alto + 34} viewBox={`0 0 ${W} ${alto + 34}`} aria-hidden>
       {valores.map((v, i) => {
         const h = Math.max(v > 0 ? 4 : 0, (v / max) * alto);
-        return <Rect key={i} x={5 + i * ancho + ancho * 0.18} y={14 + alto - h} width={ancho * 0.64} height={h} rx={5} fill={i === destacar ? c.oro : c.nivel2} />;
+        return <Rect key={i} x={5 + i * ancho + ancho * 0.18} y={14 + alto - h} width={ancho * 0.64} height={h} rx={3} fill={i === destacar ? c.oro : c.nivel2} />;
       })}
       {valores.map((v, i) => (
         <SvgText key={`v${i}`} x={5 + i * ancho + ancho / 2} y={10 + alto - Math.max(0, (v / max) * alto)} fontFamily={FUENTE} fontSize={11} fill={c.suave} textAnchor="middle">{v > 0 ? (v >= 1000 ? `${Math.round(v / 1000)}k` : formatoNum(Math.round(v))) : ''}</SvgText>
@@ -183,27 +183,27 @@ export function Estadisticas({ d }: { d: Datos }) {
         <Cifra v={total >= 10000 ? `${miles(Math.round(total / 1000))} t` : `${miles(Math.round(total))} kg`} t="levantados" />
       </View>
       <Tarjeta>
-        <Encabezado estilo={e.titulo}>📦 Volumen por semana</Encabezado>
+        <Encabezado estilo={e.titulo}>Volumen por semana</Encabezado>
         <Text style={e.sub}>Kilos × repeticiones de cada semana. Que suba poco a poco es buena señal.</Text>
         <Barras valores={vol} etiquetas={semanas.map((t, i) => (i === 7 ? 'esta' : fmt(t).replace('.', '')))} destacar={7} />
       </Tarjeta>
       <Tarjeta>
-        <Encabezado estilo={e.titulo}>📅 Qué días entrenas</Encabezado>
+        <Encabezado estilo={e.titulo}>Qué días entrenas</Encabezado>
         <Barras valores={freq} etiquetas={['L', 'M', 'X', 'J', 'V', 'S', 'D']} destacar={freq.indexOf(Math.max(...freq))} alto={80} sufijo=" entrenos" />
       </Tarjeta>
       {pesos.length >= 2 ? (
         <Tarjeta>
-          <Encabezado estilo={e.titulo}>⚖️ Evolución de tu peso</Encabezado>
+          <Encabezado estilo={e.titulo}>Evolución de tu peso</Encabezado>
           <Linea puntos={pesos} />
         </Tarjeta>
       ) : null}
       {records.length ? (
         <Tarjeta>
-          <Encabezado estilo={e.titulo}>⭐ Récords recientes</Encabezado>
+          <Encabezado estilo={e.titulo}>Récords recientes</Encabezado>
           {records.slice(-5).reverse().map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text style={[e.sub, { color: c.texto, flex: 1, flexShrink: 1 }]}>{r.nombre}</Text>
-              <Text style={[e.sub, { color: c.oro, fontWeight: '800' }]}>{formatoNum(r.kg)} kg · {fmt(r.fecha)}</Text>
+              <Text style={e.sub}><Text style={{ color: c.oro, fontWeight: '800' }}>{formatoNum(r.kg)} kg</Text>, {fmt(r.fecha)}</Text>
             </View>
           ))}
         </Tarjeta>
@@ -271,7 +271,7 @@ async function dibujarResumen(d: Datos): Promise<Blob> {
   const x = cv.getContext('2d')!;
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#191B22');
-  g.addColorStop(1, '#0E0F13');
+  g.addColorStop(1, '#000000');
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
   const fuente = (peso: number, tam: number) => `${peso} ${tam}px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
@@ -316,7 +316,7 @@ export function CompartirSemana({ d }: { d: Datos }) {
   const s = datosSemana(d);
   return (
     <Tarjeta>
-      <Encabezado estilo={e.titulo}>📤 Comparte tu semana</Encabezado>
+      <Encabezado estilo={e.titulo}>Comparte tu semana</Encabezado>
       <Text style={e.sub}>
         {s.entrenos}/{s.objetivo} entrenos · {miles(Math.round(s.kilos))} kg levantados · {s.records.length} {s.records.length === 1 ? 'récord' : 'récords'} · {s.diasProt}/7 días de proteína
       </Text>
@@ -382,14 +382,14 @@ const e = StyleSheet.create({
   // Por debajo de la hora y de la isla del iPhone.
   toast: { position: 'absolute', top: Platform.OS === 'web' ? ('calc(12px + env(safe-area-inset-top, 0px))' as unknown as number) : 12, left: 12, right: 12, zIndex: 50, maxWidth: 520, alignSelf: 'center', backgroundColor: c.tarjeta, borderRadius: 18, padding: 14, borderWidth: 1.5, borderColor: c.oro, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   toastTitulo: { color: c.oro, fontSize: tam(16), fontWeight: '900' },
-  titulo: { color: c.texto, fontSize: tam(19), fontWeight: '900' },
+  titulo: { ...rotulo(26), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   aviso: { color: c.oro, fontSize: tam(15), lineHeight: tam(21) },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18) },
   mini: { color: c.suave, fontSize: tam(12) },
   cifras: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cifra: { width: '48%', flexGrow: 1, backgroundColor: c.tarjeta, borderRadius: 18, padding: 14, gap: 2, borderWidth: c.oscuro ? 0 : 1, borderColor: c.borde },
-  cifraValor: { color: c.texto, fontSize: tam(26), fontWeight: '900' },
+  cifra: { width: '48%', flexGrow: 1, backgroundColor: c.tarjeta, borderRadius: 22, padding: 16, gap: 2, borderWidth: c.oscuro ? 0 : 1, borderColor: c.borde },
+  cifraValor: { ...rotulo(40), color: c.texto },
   leyenda: { flexDirection: 'row', justifyContent: 'center', gap: 14, flexWrap: 'wrap' },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   medalla: { width: '31%', flexGrow: 1, backgroundColor: c.campo, borderRadius: 14, padding: 10, alignItems: 'center', gap: 2 },

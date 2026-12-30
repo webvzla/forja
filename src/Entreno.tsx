@@ -4,9 +4,10 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { Activo, EjercicioActivo, Perfil, Sesion, aNumero, formatoNum, pesoMaximo, ultimaVez } from './datos';
 import { FichaEjercicio } from './Academia';
 import { alternativas, pesoSugerido, referenciaSerie } from './reglas';
-import { Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, tam } from './ui';
+import { Aviso, Barra, Campo, Dialogo, Encabezado, Pildora, Tarjeta, avisoFinDescanso, c, prepararSonido, rotulo, tam } from './ui';
 import { Discos } from './Extras';
-import { esConBarra, hablar, hayVoz } from './calculos';
+import { esConBarra } from './calculos';
+import { FRASE_ACTIVADA, FRASE_TODO, Modo, callar, decir, fraseFin, fraseHecha, hayVoz, hayVozDelMovil, modoVoz, ponerModoVoz, prepararVoz, textoVoz } from './voz';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -70,6 +71,7 @@ export function Entreno(p: {
   const [ultimo, setUltimo] = useState<number | null>(null); // el ejercicio en el que estás
   const [duracion, setDuracion] = useState<number | null>(null); // del descanso en marcha, para dibujar cuánto queda
   const [pantalla] = useState(pantallaEncendida);
+  const [avisoVoz, setAvisoVoz] = useState<{ fallo: string | null } | null>(null); // qué hace la voz o por qué no suena
   const avisado = useRef(false);
   useEffect(() => pantalla.empezar(), [pantalla]);
 
@@ -97,11 +99,15 @@ export function Entreno(p: {
   })();
 
   // Coach por voz: dice cuál es la siguiente serie al acabar el descanso.
-  function anunciarSiguiente() {
-    const q = siguiente;
-    if (!q) return hablar('Fin del descanso. Has terminado todas las series, ¡buen trabajo!');
-    hablar(`Fin del descanso. ${q.nombre}, serie ${q.j + 1}${q.kg > 0 ? `, ${String(q.kg).replace('.', ' coma ')} kilos` : ''}, ${q.reps} repeticiones.`);
-  }
+  const anunciarSiguiente = () => decir(fraseFin(siguiente && { ...siguiente, serie: siguiente.j + 1 }), siCalla);
+  const siCalla = (fallo: string | null) => { if (fallo) setAvisoVoz({ fallo }); };
+  const probarVoz = () => {
+    setAvisoVoz({ fallo: null });
+    decir(FRASE_ACTIVADA, siCalla);
+  };
+  const cambiarVoz = (m: Modo) => { ponerModoVoz(m); probarVoz(); };
+  const grabada = !!p.voz && modoVoz() === 'grabada'; // suena aunque el móvil esté en silencio, y lleva el pitido dentro
+  useEffect(() => { if (grabada) prepararVoz().catch(() => {}); }, [grabada]); // sin conexión se avisa al ir a hablar
   // Se cuenta contra una hora de fin, así no se desajusta si el móvil se bloquea.
   const restante = a.finDescanso ? Math.ceil((a.finDescanso - ahora) / 1000) : null;
   useEffect(() => {
@@ -109,7 +115,7 @@ export function Entreno(p: {
       avisado.current = false;
     } else if (restante <= 0 && !avisado.current) {
       avisado.current = true;
-      avisoFinDescanso();
+      if (!grabada) avisoFinDescanso();
       if (p.voz) anunciarSiguiente();
       setRecienTerminado(true);
       p.onCambio({ ...a, finDescanso: null });
@@ -137,9 +143,10 @@ export function Entreno(p: {
     });
 
   const marcar = (i: number, j: number) => {
-    prepararSonido();
+    if (!grabada) prepararSonido();
     void pantalla.pedir();
     setUltimo(i);
+    setAvisoVoz(p.voz && !modoVoz() && !a.ejercicios[i].series[j].hecha ? { fallo: null } : null); // hasta que diga si la oye, se le pregunta
     const x = a.ejercicios[i];
     const s = x.series[j];
     if (s.hecha) return editarSerie(i, j, { hecha: false });
@@ -148,7 +155,7 @@ export function Entreno(p: {
     const reps = s.reps || ref.reps;
     const seg = x.descanso ?? p.descanso;
     const ultima = hechas + 1 === total; // tras la última no hay nada para lo que descansar
-    if (p.voz) hablar(ultima ? 'Has terminado todas las series, ¡buen trabajo!' : `Serie hecha. Descansa ${seg >= 60 && seg % 60 === 0 ? `${seg / 60} ${seg === 60 ? 'minuto' : 'minutos'}` : `${seg} segundos`}.`);
+    if (p.voz) decir(ultima ? FRASE_TODO : fraseHecha(seg), siCalla);
     setDuracion(seg);
     setRecienTerminado(false);
     p.onCambio({
@@ -201,10 +208,11 @@ export function Entreno(p: {
     <View style={{ flex: 1 }}>
       <View style={e.cabecera}>
         <View style={e.columna}>
-          <View style={e.fila}>
-            <View style={{ flex: 1 }}>
+          <View style={[e.fila, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 }}>
               <Encabezado nivel={1} estilo={e.titulo}>{a.rutinaNombre}</Encabezado>
             </View>
+            <View style={e.fila}>
             {hayVoz() && p.onVoz ? (
               <Pressable
                 accessibilityRole="switch"
@@ -213,20 +221,41 @@ export function Entreno(p: {
                 onPress={() => {
                   const si = !p.voz;
                   p.onVoz?.(si);
-                  if (si) hablar('Coach por voz activado. Te aviso al acabar cada descanso.');
+                  if (si) probarVoz();
+                  else { callar(); setAvisoVoz(null); }
                 }}
                 style={[e.voz, p.voz && { backgroundColor: c.oro }]}
               >
-                <Text style={{ fontSize: tam(20) }}>{p.voz ? '🔊' : '🔇'}</Text>
+                <Text style={[e.vozTexto, p.voz && { color: c.sobreOro }]}>{p.voz ? '🔊' : '🔇'} Voz</Text>
               </Pressable>
             ) : null}
             <Pildora chica tipo={completo ? 'oro' : 'neutro'} texto="Terminar" onPress={() => setDialogo('terminar')} />
+            </View>
           </View>
           <View style={[e.fila, { justifyContent: 'space-between' }]}>
             <Text style={[e.sub, completo && { color: c.verde, fontWeight: '800' }]}>{completo ? '¡Todo hecho! ' : ''}{hechas} de {total} series</Text>
             <Text style={[e.sub, { fontVariant: ['tabular-nums'] }]}>{mmss(Math.floor((ahora - a.inicio) / 1000))}</Text>
           </View>
           <Barra valor={hechas} max={total} alto={8} color={completo ? c.verde : undefined} etiqueta="Series hechas de este entreno" />
+          {avisoVoz && p.voz ? (
+            <View style={{ gap: 6 }}>
+              <Aviso tipo={avisoVoz.fallo ? 'error' : 'info'} texto={textoVoz(avisoVoz.fallo, grabada)} />
+              <View style={[e.fila, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
+                {grabada ? (
+                  <>
+                    {hayVozDelMovil() ? <Pildora chica tipo="neutro" texto="Voz del móvil" onPress={() => cambiarVoz('sistema')} /> : null}
+                    <Pildora chica tipo="neutro" texto="Repetir" etiqueta="Repetir la prueba de voz" onPress={probarVoz} />
+                    <Pildora chica tipo="neutro" texto="Vale" etiqueta="Cerrar el aviso de la voz" onPress={() => setAvisoVoz(null)} />
+                  </>
+                ) : (
+                  <>
+                    <Pildora chica texto={avisoVoz.fallo ? 'Usar la voz de FORJA' : 'No la oigo'} onPress={() => cambiarVoz('grabada')} />
+                    <Pildora chica tipo="neutro" texto={avisoVoz.fallo ? 'Ahora no' : 'Sí, la oigo'} onPress={() => { if (!avisoVoz.fallo) ponerModoVoz('sistema'); setAvisoVoz(null); }} />
+                  </>
+                )}
+              </View>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -364,7 +393,9 @@ export function Entreno(p: {
               <View style={{ height: '100%', borderRadius: 999, backgroundColor: c.sobreOro, width: `${Math.max(0, Math.min(1, restante / Math.max(1, restante, duracion ?? p.descanso))) * 100}%` }} />
             </View>
             <View style={e.fila}>
-              <Text role="timer" style={e.cuenta}>{mmss(Math.max(0, restante))}</Text>
+              <Text role="timer" aria-label={mmss(Math.max(0, restante))} style={e.cuenta}>
+                {[...mmss(Math.max(0, restante))].map((x, i) => (x === ':' ? x : <Text key={i} style={e.cuentaCifra}>{x}</Text>))}
+              </Text>
               <View style={{ flex: 1 }}>
                 <Text style={e.descansoTitulo}>Descanso</Text>
                 {siguiente ? (
@@ -439,12 +470,13 @@ export function Entreno(p: {
 
 const e = StyleSheet.create({
   columna: { maxWidth: 688, width: '100%', alignSelf: 'center', gap: 8 },
-  voz: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },
+  vozTexto: { color: c.texto, fontSize: tam(15), fontWeight: '800' },
+  voz: { minWidth: 44, height: 44, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },
   cabecera: { padding: 16, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.borde },
-  titulo: { color: c.texto, fontSize: Math.min(tam(26), 30), fontWeight: '900' },
+  titulo: { ...rotulo(36), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   pagina: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  ejercicio: { color: c.texto, fontSize: tam(20), fontWeight: '800' },
+  ejercicio: { ...rotulo(28), color: c.texto },
   sube: { color: c.oro, fontSize: tam(15), fontWeight: '800' },
   enlaces: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginVertical: -8 },
   enlace: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingRight: 14 },
@@ -455,18 +487,19 @@ const e = StyleSheet.create({
   col: { color: c.suave, fontSize: tam(13), fontWeight: '700', textAlign: 'center' },
   colN: { width: 26, textAlign: 'center' },
   colCheck: { width: 56 },
-  num: { color: c.suave, fontSize: tam(17), fontWeight: '800' },
-  dato: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 4, textAlign: 'center', fontSize: Math.max(16, tam(18)), fontWeight: '700' },
+  num: { ...rotulo(24), color: c.suave },
+  dato: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 4, textAlign: 'center', ...rotulo(26), lineHeight: undefined },
   datoHecho: { backgroundColor: c.oscuro ? 'rgba(91,214,160,.14)' : 'rgba(20,122,78,.10)' },
   check: { width: 56, height: 48, borderRadius: 14, borderWidth: 2, borderColor: c.suave, alignItems: 'center', justifyContent: 'center' },
   checkHecho: { backgroundColor: c.verde, borderColor: c.verde },
   checkMarca: { color: c.oscuro ? '#07281A' : '#FFFFFF', fontSize: tam(22), fontWeight: '900' },
   descanso: { backgroundColor: c.oro, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
   queda: { height: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.18)', overflow: 'hidden' },
-  cuenta: { color: c.sobreOro, fontSize: Math.min(tam(38), 44), lineHeight: 46, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  cuenta: { ...rotulo(60), color: c.sobreOro },
+  cuentaCifra: { display: 'inline-block', width: Math.round(tam(60) * 0.5), textAlign: 'center' } as object, // el 1 es estrecho: con ancho fijo, la cuenta no baila
   descansoTitulo: { color: c.sobreOro, fontSize: tam(15), fontWeight: '900' },
   descansoSub: { color: c.sobreOro, fontSize: tam(14), lineHeight: tam(18), fontWeight: '600' },
   ajuste: { flex: 1, minHeight: 48, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.14)', alignItems: 'center', justifyContent: 'center' },
   ajusteTexto: { color: c.sobreOro, fontSize: tam(16), fontWeight: '800' },
-  fin: { textAlign: 'center', paddingVertical: 14, color: c.oscuro ? '#07281A' : '#FFFFFF', fontSize: tam(22), fontWeight: '900' },
+  fin: { ...rotulo(32), textAlign: 'center', paddingVertical: 14, color: c.oscuro ? '#07281A' : '#FFFFFF' },
 });

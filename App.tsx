@@ -23,7 +23,7 @@ import { generarPlan, planCambia, referenciaSerie, rutinasTrasRehacer } from './
 import { dolorReciente } from './src/adaptacion';
 import { Coach } from './src/Coach';
 import { Comida } from './src/Comida';
-import { olvidarBorradores } from './src/Cocina';
+import { hayBorrador, olvidarBorradores } from './src/Cocina';
 import { Entreno } from './src/Entreno';
 import { RedDeSeguridad } from './src/Fallo';
 import { Progreso } from './src/Progreso';
@@ -31,12 +31,12 @@ import { TarjetaAtleta } from './src/Atleta';
 import { ResumenSensaciones, SensacionTrasEntreno } from './src/Dificultad';
 import { calcularXp } from './src/xp';
 import { Rutinas, olvidarBorradorRutina } from './src/Rutinas';
-import { Aviso, Dialogo, Pildora, c, elegido, sobreElBorde, tam } from './src/ui';
+import { Aviso, Dialogo, Pildora, c, elegido, rotulo, sobreElBorde, tam } from './src/ui';
 import { Avisos, avisar } from './src/Avisos';
 import { Icono, NombreIcono } from './src/Iconos';
 import { useAtras } from './src/atras';
 import { Bienvenida, BannerVersion } from './src/Beta';
-import { EstadoVersion, comprobarVersion } from './src/version';
+import { EstadoVersion, actualizarSola, comprobarVersion, vueltaDeActualizar } from './src/version';
 import { campoALaVista, exportarCopia } from './src/web';
 
 const DUENO = 'mi-gym:dueno';
@@ -195,7 +195,10 @@ function Forja() {
     (async () => {
       const inv = nubeActiva && !DEMO ? await capturarInvitacion() : null;
       setInvitacion(inv);
+      const vuelta = vueltaDeActualizar();
       if (inv) setPestana('arena');
+      else if (vuelta) setPestana(vuelta.pestana as Seccion);
+      if (vuelta?.actualizada) setTimeout(() => avisar('FORJA se ha actualizado. Lo nuevo está en Ajustes → Qué hay de nuevo.'), 800);
       const local = await cargar();
       // Con la sesión iniciada, lo de este dispositivo se enseña al instante, haya red o no. La nube se incorpora después, y hasta
       // entonces (`decidiendoSens`) no se sube nada.
@@ -241,13 +244,27 @@ function Forja() {
     bienvenidaBeta().then(setBienvenida);
     void copiaDanada().then(async (x) => setDanada(x && (await AsyncStorage.getItem(DANADO_VISTO).catch(() => null)) !== String(x.length) ? x : null));
   }, [hayDatos0]);
+  // Al volver a la app se actualiza sola, pero nunca a costa de lo que se esté haciendo: ni en mitad de un entreno, ni con algo
+  // abierto o a medio escribir, ni si el dispositivo no ha podido guardar. Entonces queda el aviso con su botón.
+  const seguro = useRef<{ si: boolean; pestana: string }>({ si: false, pestana: 'coach' });
+  useEffect(() => {
+    seguro.current = { si: !!datos && !datos.activo && !decidiendoSens && !pantallaCuenta && !salida && !sinSitio && !animo && !resumen, pestana };
+  });
   useEffect(() => {
     if (Platform.OS !== 'web' || __DEV__ || DEMO || typeof document === 'undefined') return;
-    const mirar = () => comprobarVersion().then((v) => v.hayNueva && setVersion(v));
+    const nadaAMedias = () =>
+      seguro.current.si && !hayBorrador() && !document.querySelector('[aria-modal="true"]') &&
+      ![...document.querySelectorAll<HTMLInputElement>('input, textarea')].some((x) => x === document.activeElement || (x.value && x.type !== 'checkbox' && x.type !== 'radio'));
+    const mirar = async (alVolver = false) => {
+      const v = await comprobarVersion();
+      if (!v.hayNueva || !v.publicada) return;
+      if (alVolver && nadaAMedias() && actualizarSola(v.publicada, seguro.current.pestana)) return;
+      setVersion(v);
+    };
     void mirar();
-    const alVolver = () => document.visibilityState === 'visible' && void mirar();
+    const alVolver = () => document.visibilityState === 'visible' && void mirar(true);
     document.addEventListener('visibilitychange', alVolver);
-    const t = setInterval(mirar, 30 * 60000);
+    const t = setInterval(() => void mirar(), 30 * 60000);
     return () => {
       document.removeEventListener('visibilitychange', alVolver);
       clearInterval(t);
@@ -541,6 +558,7 @@ function Forja() {
             {pestana === 'coach' ? (
               <Coach
                 datos={datos}
+                onIr={setPestana}
                 onActualizar={(f) => setDatos((d) => (d ? f(d) : d))}
                 cuenta={nubeActiva ? { uid: usuario?.id ?? null, email: usuario?.email ?? null, estado: estadoNube, saliendo: salida === 'guardando', onEntrar: () => setPantallaCuenta('entrar'), onSalir: () => salir(), onBorrar: borrarMiCuenta } : null}
                 onPerfil={guardarPerfil}
@@ -693,9 +711,11 @@ function Forja() {
       ) : null}
       {resumen ? (
         <Dialogo titulo="¡Entreno guardado!" si="Listo" onSi={() => setResumen(null)}>
-          <Text style={e.resumen}>
-            {resumen.minutos} min · {resumen.series} {resumen.series === 1 ? 'serie' : 'series'} · {Math.round(resumen.kilos).toLocaleString('es')} kg levantados
-          </Text>
+          <View style={e.logros}>
+            {([[resumen.minutos, resumen.minutos === 1 ? 'minuto' : 'minutos', c.texto], [resumen.series, resumen.series === 1 ? 'serie' : 'series', c.oro], [resumen.kilos, 'kg levantados', c.texto]] as const).map(([n, t, color]) => (
+              <Text key={t} style={[e.resumen, { flexGrow: 1 }]}><Text style={[e.logro, { color }]}>{Math.round(n).toLocaleString('es')}</Text>{'\n'}{t}</Text>
+            ))}
+          </View>
           {resumen.records.map((r) => (
             <Text key={r} style={e.record}>Nuevo récord · {r}</Text>
           ))}
@@ -745,16 +765,18 @@ const Pestana = ({ icono, texto, activa, ancha, onPress }: { icono: NombreIcono;
 
 const e = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: c.fondo },
-  pestanas: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.tarjeta },
+  pestanas: { paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, borderTopWidth: 1, borderTopColor: c.borde, backgroundColor: c.fondo },
   fila: { flexDirection: 'row', gap: 2 },
-  lateral: { width: 216, paddingHorizontal: 12, paddingTop: 24, gap: 22, borderRightWidth: 1, borderRightColor: c.borde, backgroundColor: c.tarjeta },
-  marca: { color: c.oro, fontSize: 28, fontWeight: '900', letterSpacing: -0.8, paddingHorizontal: 14 },
+  lateral: { width: 216, paddingHorizontal: 12, paddingTop: 24, gap: 22, borderRightWidth: 1, borderRightColor: c.borde, backgroundColor: c.fondo },
+  marca: { ...rotulo(40), color: c.oro, paddingHorizontal: 14 },
   pestanaAncha: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14 },
   pestanaTextoAncho: { color: c.suave, fontSize: tam(16), fontWeight: '800' },
   pestana: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pestanaIcono: { width: 52, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pestanaTexto: { color: c.suave, fontSize: Math.min(tam(12), 14), fontWeight: '800' },
   resumen: { color: c.suave, fontSize: tam(16), lineHeight: tam(22) },
+  logros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8 },
+  logro: rotulo(44),
   record: { color: c.oro, fontSize: tam(16), fontWeight: '800' },
   pregunta: { color: c.texto, fontSize: tam(16), fontWeight: '800', marginTop: 4 },
   opcion3: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.campo },

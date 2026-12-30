@@ -1,7 +1,5 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
-// Lógica de: comida según entreno, proteína más barata, mapa muscular, medallas, discos y voz.
-import { Platform } from 'react-native';
-
+// Lógica de: comida según entreno, proteína más barata, mapa muscular, medallas y discos.
 import { macrosDe, porId } from './alimentos';
 import { Datos, Perfil, claveDia, pesoMaximo, zonas } from './datos';
 import { Patron, inicioSemana, minimoKcal, nutricion, patronDe, sumarDias } from './reglas';
@@ -189,21 +187,3 @@ export const esConBarra = (nombre: string) => {
   const n = nombre.trim().toLowerCase();
   return CON_BARRA.includes(n) || n.includes('con barra');
 };
-
-// ---------- Voz ----------
-export function hablar(texto: string) {
-  if (Platform.OS !== 'web') return;
-  const s = (window as any).speechSynthesis;
-  if (!s) return;
-  // La primera frase puede dejar la página parada hasta que el sistema prepara la voz: antes se pinta el cambio y se guarda la serie.
-  setTimeout(() => {
-    try {
-      if (s.speaking || s.pending) s.cancel();
-      const u = new (window as any).SpeechSynthesisUtterance(texto);
-      u.lang = 'es-ES';
-      u.rate = 1.05;
-      s.speak(u);
-    } catch {}
-  }, 60);
-}
-export const hayVoz = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!(window as any).speechSynthesis;

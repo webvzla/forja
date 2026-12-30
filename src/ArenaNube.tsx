@@ -159,7 +159,7 @@ function RankingNube() {
 
       {filas.length >= 2 ? (
         <>
-          <Seccion>📈 Tu historial</Seccion>
+          <Seccion>Tu historial</Seccion>
           <Tarjeta>
             <Text style={e.sub}>Estás {yo}º de {filas.length} {periodo === 'semana' ? 'esta semana' : 'este mes'}. Tu puesto en las últimas 8 semanas:</Text>
             <Historial puntos={historial} />
@@ -295,7 +295,7 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
     <>
       {inv ? (
         <Tarjeta destacada>
-          <Text style={e.titulo}>📨 Te han invitado</Text>
+          <Text style={e.titulo}>Te han invitado</Text>
           <Text style={e.sub}>Alguien te ha enviado su código {inv}. ¿Le envías una solicitud de amistad? Cuando la acepte, os veréis en el ranking.</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Pildora chica tipo="neutro" texto="Ahora no" onPress={() => p.onInvitacionResuelta?.()} /></View>
@@ -349,7 +349,7 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
 
       {amigos.recibidas.length ? (
         <>
-          <Seccion>📨 Solicitudes ({amigos.recibidas.length})</Seccion>
+          <Seccion>Solicitudes ({amigos.recibidas.length})</Seccion>
           <Tarjeta>
             {amigos.recibidas.map((x) => (
               <View key={x.id} style={e.fila}>
@@ -368,7 +368,7 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
         </>
       ) : null}
 
-      <Seccion>👥 Tus amigos ({amigos.amigos.length})</Seccion>
+      <Seccion>Tus amigos ({amigos.amigos.length})</Seccion>
       <Tarjeta>
         {amigos.amigos.length ? (
           amigos.amigos.map((x) => (
@@ -397,7 +397,7 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
         ) : null}
       </Tarjeta>
 
-      <Seccion>🔒 Tu privacidad</Seccion>
+      <Seccion>Tu privacidad</Seccion>
       <Tarjeta>
         <Text style={e.etiqueta}>Tu apodo en Arena</Text>
         <Campo
@@ -599,13 +599,13 @@ function RetosNube({ d }: { d: Datos }) {
         <Pildora texto="＋ Crear reto" onPress={() => { setCreando(true); setMeta(sugerida(objetivo, dias, modo)); }} />
       )}
 
-      <Seccion>🎯 En marcha ({activos.length})</Seccion>
+      <Seccion>En marcha ({activos.length})</Seccion>
       {activos.length ? activos.map((x) => <TarjetaRetoNube key={x.id} reto={x} onCambio={r.recargar} />) : (
         <Tarjeta><Vacio icono="🎯" titulo="Ningún reto en marcha" texto="Crea uno de 7, 14 o 30 días e invita a tus amigos." /></Tarjeta>
       )}
       {pasados.length ? (
         <>
-          <Seccion>🏁 Terminados</Seccion>
+          <Seccion>Terminados</Seccion>
           {pasados.map((x) => <TarjetaRetoNube key={x.id} reto={x} onCambio={r.recargar} />)}
         </>
       ) : null}

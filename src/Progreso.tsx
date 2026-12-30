@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { Sesion, formatoNum, historial, mismoEjercicio, nombresEjercicios, pesoMaximo } from './datos';
 import { miles } from './Extras';
-import { Dialogo, Encabezado, Pildora, Seccion, Tarjeta, Titulo, c, elegido, tam } from './ui';
+import { Dialogo, Encabezado, Pildora, Seccion, Tarjeta, Titulo, c, elegido, rotulo, tam } from './ui';
 
 const fecha = (t: number) => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short' });
 
@@ -61,7 +61,7 @@ function Entrenado({ s, abierto, onAbrir, onBorrar }: { s: Sesion; abierto: bool
         <View style={{ flex: 1 }}>
           <Text style={e.vacioTitulo}>{s.rutinaNombre}</Text>
           <Text style={e.sub}>
-            {fecha(s.fecha)} · {s.minutos} min · {contarSeries(s)}{kilos > 0 ? ` · ${miles(Math.round(kilos))}\u00a0kg` : ''}{s.descarga ? ' · suave' : ''}
+            {fecha(s.fecha)}, {s.minutos} min, {contarSeries(s)}{kilos > 0 ? `, ${miles(Math.round(kilos))}\u00a0kg` : ''}{s.descarga ? ' (suave)' : ''}
           </Text>
         </View>
         <Text style={[e.flecha, abierto && { transform: [{ rotate: '90deg' }] }]} aria-hidden>›</Text>
@@ -183,7 +183,7 @@ const e = StyleSheet.create({
   chip: { backgroundColor: c.campo, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', maxWidth: '100%' },
   chipTexto: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
   datos: { flexDirection: 'row', marginTop: 6 },
-  valor: { color: c.oro, fontSize: tam(26), fontWeight: '900' },
+  valor: { ...rotulo(36), color: c.oro },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   flecha: { color: c.oro, fontSize: tam(24), fontWeight: '900', width: 24, textAlign: 'center' },
   hecho: { gap: 2, borderTopWidth: 1, borderTopColor: c.borde, paddingTop: 10 },

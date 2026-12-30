@@ -7,6 +7,7 @@ import { iaActiva, type Borrado, type EstadoNube } from './nube';
 import { EnlacePrivacidad } from './Privacidad';
 import { Instalar } from './Instalar';
 import { Hoy } from './Hoy';
+import { MancuernaDelDia } from './Mancuerna';
 import { hechaEstaSemana } from './semana';
 import { Icono } from './Iconos';
 import { avisar } from './Avisos';
@@ -22,7 +23,7 @@ import { ElegirDificultadInicial, TarjetaDificultad } from './Dificultad';
 import { esquemaMasNuevo } from './fusion';
 import { fijarDificultad, requiereElegirDificultad } from './niveles';
 import { dolorReciente } from './adaptacion';
-import { Aviso, Campo, Dialogo, Pildora, Seccion, Tarjeta, Titulo, c, elegido, tam } from './ui';
+import { Aviso, Campo, Dialogo, Pildora, Seccion, Tarjeta, Titulo, c, elegido, rotulo, tam } from './ui';
 
 function Opciones<T extends string | number>(p: {
   titulo: string;
@@ -236,6 +237,7 @@ export function Coach(p: {
   onDescarga: (hasta: number | null) => void;
   onMedida: (zona: string, cm: number) => void;
   onActualizar: (f: (d: Datos) => Datos) => void;
+  onIr: (a: 'rutinas' | 'comida') => void;
   cuenta?: { uid: string | null; email: string | null; estado: EstadoNube; saliendo: boolean; onEntrar: () => void; onSalir: () => void; onBorrar: (conCapturas: boolean) => Promise<Borrado> } | null;
 }) {
   const [copia, setCopia] = useState<Datos | null>(null);
@@ -274,7 +276,7 @@ export function Coach(p: {
 
   return (
     <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Titulo>Tu coach</Titulo>
           <EtiquetaBeta />
@@ -283,14 +285,15 @@ export function Coach(p: {
           <Icono nombre="ajustes" color={c.texto} />
         </Pressable>
       </View>
+      <MancuernaDelDia d={d} onComida={() => p.onIr('comida')} onEntreno={() => p.onIr('rutinas')} />
       <Hoy d={d} onEmpezar={p.onEmpezar} onSinGym={plan.length && perfil.equipo !== 'casa' ? () => setSinGym(true) : undefined} />
       {ver('instalar') ? <Instalar conCuenta={!!p.cuenta?.email} onCopia={() => exportarCopia(JSON.stringify(d))} /> : null}
       <Tarjeta>
         <Text style={e.grande}>{textoObjetivo(perfil)}</Text>
-        <Text style={e.sub}>{perfil.dias} días por semana · {formatoNum(perfil.peso)} kg · IMC {formatoNum(Math.round(n.imc * 10) / 10)}</Text>
+        <Text style={e.sub}>{perfil.dias} días por semana, {formatoNum(perfil.peso)} kg, IMC {formatoNum(Math.round(n.imc * 10) / 10)}</Text>
         <View style={e.datos}>
           <Cifra valor={String(n.kcal)} texto="kcal al día (media)" />
-          <Cifra valor={`${n.proteina} g`} texto="proteína al día" />
+          <Cifra valor={`${n.proteina} g`} texto="proteína al día" color={c.proteina} />
         </View>
         {n.aviso ? <Text style={{ color: c.oro, fontSize: tam(15), lineHeight: tam(21) }}>{n.aviso}</Text> : null}
         <Pildora chica tipo="neutro" texto="Editar perfil" onPress={() => setEditando(true)} />
@@ -300,15 +303,18 @@ export function Coach(p: {
 
       {iaActiva && p.cuenta?.email && ver('chat') ? <ChatCoach d={d} /> : null}
 
-      {plan.length ? <Seccion>Esta semana</Seccion> : null}
-      {plan.map((x) => {
+      {plan.length ? (
+        <>
+      <Seccion>Esta semana</Seccion>
+      <Tarjeta>
+      {plan.map((x, i) => {
         const hecha = hechaEstaSemana(d, x);
         return (
-          <View key={x.id} style={[e.dia, x.dia === hoy && e.diaHoy]}>
+          <View key={x.id} style={[e.dia, i > 0 && e.raya]}>
             <Text style={[e.diaNombre, x.dia === hoy && { color: c.oro }]}>{NOMBRE_DIA[x.dia ?? 0]}</Text>
             <View style={{ flex: 1 }}>
               <Text style={e.rutina}>{x.nombre}</Text>
-              <Text style={e.sub}>{x.ejercicios.length} ejercicios · {x.ejercicios[0]?.reps}–{x.ejercicios[0]?.repsMax} reps</Text>
+              <Text style={e.sub}>{x.ejercicios.length} ejercicios, {x.ejercicios[0]?.reps}–{x.ejercicios[0]?.repsMax} reps</Text>
             </View>
             {hecha ? (
               <Text style={{ color: c.verde, fontSize: tam(15), fontWeight: '800' }}>Hecho ✓</Text>
@@ -318,6 +324,9 @@ export function Coach(p: {
           </View>
         );
       })}
+      </Tarjeta>
+        </>
+      ) : null}
       {ver('dificultad') ? <TarjetaDificultad d={d} onActualizar={p.onActualizar} onDescarga={p.onDescarga} /> : null}
 
       {ver('revision') ? (
@@ -561,9 +570,9 @@ export function Coach(p: {
   );
 }
 
-const Cifra = ({ valor, texto }: { valor: string; texto: string }) => (
-  <View style={{ flex: 1, alignItems: 'center' }}>
-    <Text style={e.valor}>{valor}</Text>
+const Cifra = ({ valor, texto, color = c.texto }: { valor: string; texto: string; color?: string }) => (
+  <View style={{ flex: 1 }}>
+    <Text style={[e.valor, { color }]}>{valor}</Text>
     <Text style={e.sub}>{texto}</Text>
   </View>
 );
@@ -577,11 +586,11 @@ const e = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: c.campo, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   chipTexto: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
-  grande: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
-  datos: { flexDirection: 'row', marginVertical: 6 },
-  valor: { color: c.oro, fontSize: tam(28), fontWeight: '900' },
-  dia: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.tarjeta, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: 'transparent' },
-  diaHoy: { borderColor: c.oro },
+  grande: { ...rotulo(30), color: c.texto },
+  datos: { flexDirection: 'row', gap: 12, marginVertical: 6 },
+  valor: rotulo(40),
+  dia: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  raya: { borderTopWidth: 1, borderTopColor: c.borde, paddingTop: 12 },
   diaNombre: { color: c.suave, width: tam(40), fontSize: tam(15), fontWeight: '800' },
   rutina: { color: c.texto, fontSize: tam(17), fontWeight: '800' },
   linea: { color: c.verde, fontSize: tam(15), lineHeight: tam(21), fontWeight: '700' },

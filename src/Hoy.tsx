@@ -1,15 +1,15 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 // Portada de Coach: qué toca hoy, con el botón de empezar a mano, y cómo va la semana. Todo sale de tu plan y de tus entrenos.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Datos, Rutina, claveDia } from './datos';
 import { NOMBRE_DIA, diaHoy, inicioSemana } from './reglas';
-import { minutosHabituales, queToca } from './semana';
+import { DIAS, minutosHabituales, queToca } from './semana';
+import { rotulo } from './tema';
 import { Encabezado, Pildora, Tarjeta, c, tam } from './ui';
 
-const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-
 export function Hoy({ d, onEmpezar, onSinGym }: { d: Datos; onEmpezar: (r: Rutina) => void; onSinGym?: () => void }) {
+  const bajo = useWindowDimensions().height < 700; // sin sitio para la lista, manda el botón
   const hoy = diaHoy();
   const { plan, deHoy, hecha, siguiente, atrasada } = queToca(d, hoy);
   if (!plan.length) return null;
@@ -27,13 +27,15 @@ export function Hoy({ d, onEmpezar, onSinGym }: { d: Datos; onEmpezar: (r: Rutin
   const hechos = semana.filter((x) => x.hecho).length;
 
   return (
-    <Tarjeta destacada={!!r}>
-      <Text style={e.antetitulo}>Hoy · {DIAS[hoy]}</Text>
-      <Encabezado estilo={e.titulo}>{r ? r.nombre : entrenoHoy ? 'Entreno hecho ✓' : hecha ? 'Este entreno ya está hecho ✓' : 'Día de descanso'}</Encabezado>
+    <Tarjeta>
+      <View>
+        {r ? <Text style={e.sub}>Hoy toca</Text> : null}
+        <Encabezado estilo={e.titulo}>{r ? r.nombre : entrenoHoy ? 'Entreno hecho' : hecha ? 'Este entreno ya está hecho' : 'Día de descanso'}</Encabezado>
+      </View>
       {r ? (
         <>
           <Text style={e.sub}>
-            {r.ejercicios.length} ejercicios{min ? ` · unos ${min} min` : ''} · {r.ejercicios.slice(0, 3).map((x) => x.nombre).join(', ')}{r.ejercicios.length > 3 ? '…' : ''}
+            {r.ejercicios.length} {r.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'}{min ? `, unos ${min} min` : ''}.{bajo ? '' : ` ${r.ejercicios.slice(0, 3).map((x) => x.nombre).join(', ')}${r.ejercicios.length > 3 ? '…' : ''}`}
           </Text>
           <Pildora texto="Empezar" onPress={() => onEmpezar(r)} />
           {onSinGym ? <Pildora chica tipo="neutro" texto="🏠 Hoy no tengo gym" onPress={onSinGym} /> : null}
@@ -47,13 +49,12 @@ export function Hoy({ d, onEmpezar, onSinGym }: { d: Datos; onEmpezar: (r: Rutin
           {atrasada && !entrenoHoy ? <Pildora chica texto={`Hacer hoy ${atrasada.nombre}`} onPress={() => onEmpezar(atrasada)} /> : null}
         </>
       )}
-      <View style={e.semana} accessible accessibilityLabel={`Esta semana has entrenado ${hechos} de ${plan.length} días`}>
+      {/* Un disco por día: alto si toca entrenar, bajo si toca descansar, y con color si ya has entrenado. */}
+      <View style={e.semana} role="img" accessibilityLabel={`Esta semana has entrenado ${hechos} de ${plan.length} días`}>
         {semana.map((x) => (
           <View key={x.nombre} style={e.dia}>
-            <View style={[e.punto, x.toca && { borderColor: c.nivel2 }, x.hecho && { backgroundColor: c.oro, borderColor: c.oro }, x.hoy && !x.hecho && { borderColor: c.oro }]}>
-              {x.hecho ? <Text style={e.marca}>✓</Text> : x.toca ? <View style={e.pendiente} /> : null}
-            </View>
-            <Text style={[e.diaTexto, x.hoy && { color: c.oro }]}>{x.nombre}</Text>
+            <View style={[e.disco, (x.toca || x.hecho) && { height: 40 }, x.hecho && { backgroundColor: c.oro }]}>{x.hecho ? <Text style={e.marca}>✓</Text> : null}</View>
+            <Text style={[e.diaTexto, x.hoy && { color: c.oro, fontWeight: '900' }]}>{x.nombre}</Text>
           </View>
         ))}
       </View>
@@ -62,13 +63,11 @@ export function Hoy({ d, onEmpezar, onSinGym }: { d: Datos; onEmpezar: (r: Rutin
 }
 
 const e = StyleSheet.create({
-  antetitulo: { color: c.oro, fontSize: tam(13), fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1.2 },
-  titulo: { color: c.texto, fontSize: tam(27), lineHeight: tam(32), fontWeight: '900', letterSpacing: -0.4 },
+  titulo: { ...rotulo(44), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
-  semana: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  dia: { alignItems: 'center', gap: 5, flex: 1 },
-  punto: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: 'transparent', backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
-  pendiente: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.suave },
-  marca: { color: c.sobreOro, fontSize: 15, fontWeight: '900' },
-  diaTexto: { color: c.suave, fontSize: tam(12), fontWeight: '700' },
+  semana: { flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-end' },
+  dia: { alignItems: 'center', gap: 6, flex: 1 },
+  disco: { width: '100%', height: 12, borderRadius: 5, backgroundColor: c.campo, alignItems: 'center', justifyContent: 'center' },
+  marca: { color: c.sobreOro, fontSize: 16, fontWeight: '900' },
+  diaTexto: { color: c.suave, fontSize: Math.min(tam(13), 14), fontWeight: '700' },
 });

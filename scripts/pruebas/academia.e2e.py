@@ -46,16 +46,16 @@ with sync_playwright() as pw:
         pag.get_by_label(f'Cómo se hace {nombre}').click()
         pag.wait_for_timeout(1200)
         texto = pag.inner_text('body')
-        prueba(f'se abre la ficha de «{nombre}»', 'FORJA ACADEMY' in texto and 'Paso a paso' in texto)
+        prueba(f'se abre la ficha de «{nombre}»', nombre in texto and 'Paso a paso' in texto)
         for s in ['Músculos que trabajas', 'Respiración', 'Errores frecuentes', 'Si estás empezando']:
             prueba(f'incluye «{s}»', s in texto)
         hay_visual = pag.locator('img[src*="academia/"]').count() >= 2
-        prueba('muestra la demostración (2 fotogramas) o avisa de que falta', hay_visual or 'Falta contenido visual' in texto)
+        prueba('muestra la demostración (2 fotogramas) o avisa de que falta', hay_visual or 'aún no tiene dibujo' in texto)
         if hay_visual:
             pag.wait_for_timeout(1500)
             cargadas = pag.evaluate("[...document.querySelectorAll('img[src*=\"academia/\"]')].every(i => i.complete && i.naturalWidth > 0)")
             prueba('las ilustraciones cargan', cargadas and not rotas, rotas)
-            prueba('crédito y licencia visibles', 'CC BY-SA 4.0' in texto)
+            prueba('sin créditos ni enlaces en la ficha (van en Ajustes)', 'CC BY-SA' not in texto and 'Origen de' not in texto)
             pag.get_by_label('❚❚ Pausa').click(); pag.wait_for_timeout(300)
             prueba('se puede pausar', pag.get_by_label('▶ Reproducir').count() == 1)
             pag.get_by_label('Final del recorrido', exact=True).click(); pag.wait_for_timeout(500)
@@ -133,7 +133,7 @@ with sync_playwright() as pw:
     entrar_en_entreno(p2)
     n = p2.locator('[aria-label$=", serie 1, kilos"]').first.get_attribute('aria-label').split(', serie')[0]
     p2.get_by_label(f'Cómo se hace {n}').click(); p2.wait_for_timeout(1500)
-    ok_off = p2.evaluate("[...document.querySelectorAll('img[src*=\"academia/\"]')].every(i => i.complete && i.naturalWidth > 0)") if p2.locator('img[src*="academia/"]').count() else 'Falta contenido visual' in p2.inner_text('body')
+    ok_off = p2.evaluate("[...document.querySelectorAll('img[src*=\"academia/\"]')].every(i => i.complete && i.naturalWidth > 0)") if p2.locator('img[src*="academia/"]').count() else 'aún no tiene dibujo' in p2.inner_text('body')
     prueba('la ficha y sus imágenes funcionan sin conexión', ok_off and 'Paso a paso' in p2.inner_text('body'))
     nav.close()
 

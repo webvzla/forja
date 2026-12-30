@@ -2,6 +2,27 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-30 · El coach se oye con el iPhone en silencio (beta.5)
+
+El titular activó la voz y no oía nada: tenía el iPhone en silencio, y al quitarlo funcionó. Safari calla en silencio el pitido (Web Audio) y la voz del sistema, y una página no puede saber si el móvil está en silencio. Un `<audio>` normal sí suena.
+
+- **FORJA pregunta «¿Me has oído?»** al activar la voz, y al marcar la primera serie si aún no se ha contestado. Es la única manera de saberlo. La respuesta se guarda en el dispositivo (`mi-gym:voz-modo`), no en la cuenta.
+- **Si no se oye, usa una voz grabada propia** (`src/voz.ts`): une piezas en una sola grabación y la toca con un `<audio>`, con el pitido incluido. Pesa 1,5 MB, se baja solo si se elige y queda guardada para usarla sin conexión.
+- **No es la de todos** porque el iPhone para la música al sonar un `<audio>`, y no la reanuda. La voz del móvil no la corta. Por eso elige la persona, y se le avisa.
+- **La voz es de Kokoro-82M** (Apache 2.0, locutor `em_alex`), sin servicios de pago. Se probaron dos voces de Piper: una se entendía mal en palabras sueltas y la otra parte de un modelo con licencia menos clara. Un reconocedor de voz comprueba cada pieza al generarla (`scripts/voz/generar.py`).
+- **Al añadir un ejercicio al catálogo** hay que grabar su nombre: `voz.test.mjs` falla si falta. De los que escribe la persona se dice «Siguiente ejercicio».
+
+## 2026-12-29 · Aspecto de la beta.4: la mancuerna del día
+
+El titular pidió que FORJA recordara a la app Fitness de Apple, con apariencia propia. Se toma la idea (el día de un vistazo, cifras grandes, fondo negro) y no sus formas: nada de anillos.
+
+- **El progreso del día es una mancuerna** (`Mancuerna.tsx`), la del icono de FORJA. Cada pareja de discos es una meta: entreno (series de hoy), proteína y agua. Se llena solo con lo apuntado (`dia.ts`, con sus pruebas). En día de descanso el disco grande no pide nada; en día ligero o de descarga, hecho es hecho.
+- **Lo que mide es metal, lo que se toca es redondo.** Barras, gráficas y discos llevan esquinas vivas; botones y chips, redondas.
+- **Un color por meta en toda la app**: acento del tema para entrenar, brasa para la proteína y azul para el agua. Si el tema ya es de ese tono, se usa otro. `tema.test.mjs` comprueba que se leen y no se repiten en ningún tema.
+- **Letra Big Shoulders para cifras y titulares** (`rotulo(…)` en `tema.ts`, nunca por debajo de 20 px). Pesa 15 KB, va dentro de la app y funciona sin conexión. No tiene cifras de ancho fijo: la cuenta del descanso pone cada una en su hueco.
+- **Sin rótulos en mayúsculas ni emojis en los títulos.** Los emojis siguen en misiones, logros y botones.
+- **El marco de foco solo sale con el teclado** (`.teclado` en `index.html`): el iPhone pintaba uno azul en el primer botón de cada aviso.
+
 ## 2026-12-27 · Precisión de los cálculos
 
 Se ha vuelto a calcular todo a partir de las fórmulas publicadas, sin usar el código de la app (`scripts/pruebas/precision.test.mjs`). Las reglas de la beta.2 salen bien salvo dos, que se corrigen:
@@ -23,6 +44,13 @@ Sin cambiar, porque no son errores sino decisiones: el escalón fijo de 2,5 kg (
 - **Dependencias**: se actualizan solo las que tienen aviso y arreglo sin cambiar de versión mayor (`cross-spawn`, `ws`, `terser`, `node-forge`). `npm audit fix` entero movía más de cien paquetes, casi toda la compilación de Expo. Lo que queda es de herramientas de compilación y no va en la web.
 - **`avisar-opinion` usa nodemailer 11.4.0**, probada en Deno. La 11.4.1 salió hoy y Deno no instala por defecto nada con menos de 24 horas.
 - **Sin fijar las acciones de GitHub por hash**: no se ha podido comprobar cada hash en la API de GitHub desde aquí.
+
+## 2026-12-29 · La beta se publica en forjagym.app
+
+- **FORJA se queda en forjagym.app como beta**, con su mensaje de bienvenida, y se mejora ahí. Lo decide el titular tras probarla en su iPhone. pruebas.forjagym.app queda para enseñar cambios delicados.
+- **Los créditos de los dibujos van solo en Ajustes → Acerca de FORJA.** En cada ejercicio estorbaban. No se pueden quitar del todo: la licencia CC BY-SA 4.0 obliga a nombrar al autor y enlazar la licencia.
+- **Se actualiza sola al volver a la app** (beta.3), no mientras se usa: recargar en mitad de un entreno quita la cuenta del descanso, y con algo a medio escribir se perdería. En esos casos queda el aviso con «Actualizar». Solo lo intenta una vez por versión, para no recargar sin parar si la red sirve una copia vieja.
+- **La voz del coach dice qué pasa.** Safari puede quedarse callado sin dar error: si en 5 segundos no ha empezado a hablar, se avisa en pantalla. Con el iPhone en silencio la app no puede saberlo, así que lo explica al activarla.
 
 ## 2026-12-25 · Revisión general (rama `desarrollo`)
 

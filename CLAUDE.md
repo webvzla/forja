@@ -6,9 +6,9 @@ FORJA es una app de **gimnasio, comida y retos con amigos**: Expo + React Native
 
 ## Reglas que no se saltan
 
-- **Se trabaja en `desarrollo`.** Un push a `main` publica al momento en https://forjagym.app. No se toca `main` sin que el titular lo pida.
+- **Se trabaja en `desarrollo`.** Un push a `main` publica al momento en https://forjagym.app. Desde el 2026-12-29 el titular quiere las mejoras publicadas ahí, sin pasar por el entorno de pruebas: se une a `main` solo con todas las pruebas en verde, y se le cuenta. Lo que cambie la base de datos, borre algo o cueste dinero se le pregunta antes. Cada publicación sube el número de versión (`src/version.ts` y `app.json`): sin eso, los móviles no se actualizan solos.
 - **El repositorio es público.** Nada de claves, correos, nombres reales ni fallos de seguridad sin arreglar, tampoco en commits o documentos.
-- **Se valida en https://pruebas.forjagym.app**, que usa otra base de datos (`forja-dev`). Nunca se prueba contra `forja-prod`.
+- **Nunca se prueba contra `forja-prod`.** Para enseñar algo sin publicarlo está https://pruebas.forjagym.app, con otra base de datos (`forja-dev`).
 - **Migraciones**: las que están en `supabase/migrations/` ya están aplicadas (una prueba compara su huella). Un cambio en la base es siempre un archivo nuevo, y aplicarlo en producción lo decide el titular.
 - **Nada simulado como si fuera real**: ni botones sin función, ni cifras inventadas. Sin datos suficientes se dice qué falta.
 - **Las reglas de entreno, puntos y Arena** (`reglas.ts`, `xp.ts`, `competicion.ts`…) llevan huella en `consentimientos.test.mjs`. Si hay que corregir una, explica el motivo en `docs/DECISIONES.md`, actualiza la huella en el mismo commit y apúntalo en «Espera al titular» de `docs/ESTADO.md`: tiene que darlas por buenas antes de publicar.
@@ -41,7 +41,9 @@ Antes de dar algo por hecho, pasa las cuatro primeras. `pruebas:web` deja regist
 | `src/reglas.ts`, `adaptacion.ts`, `niveles.ts` | Plan, pesos sugeridos, calorías, dificultad |
 | `src/xp.ts`, `atributos.ts`, `misiones.ts`, `competicion.ts` | Nivel FORJA, misiones y puntos |
 | `src/servidorArena.ts`, `ArenaNube.tsx` | Arena con el servidor (los puntos los calcula la base de datos) |
-| `src/ui.tsx`, `Iconos.tsx`, `Avisos.tsx`, `atras.ts`, `tema.ts` | Piezas comunes: botones, `Pantalla`, `Dialogo`, `avisar(…)`, botón «atrás», colores |
+| `src/voz.ts`, `vozPiezas.ts` | Coach por voz: la del móvil o la grabada (`public/voz/`, generada con `scripts/voz/`) |
+| `src/Mancuerna.tsx`, `dia.ts` | La mancuerna del día (Coach): dibujo y cálculo de las tres metas |
+| `src/ui.tsx`, `Iconos.tsx`, `Avisos.tsx`, `atras.ts`, `tema.ts` | Piezas comunes: botones, `Pantalla`, `Dialogo`, `avisar(…)`, botón «atrás», colores y letra de cifras (`rotulo`) |
 | `src/Coach.tsx`, `Hoy.tsx`, `Entreno.tsx`, `Rutinas.tsx`, `Comida.tsx`, `Cocina.tsx`, `Progreso.tsx` | Pantallas |
 | `scripts/pwa.mjs` | Tras compilar: service worker, `version.json` y política de seguridad de la página |
 | `scripts/pruebas/` | Unitarias (`*.test.mjs`) y navegador (`e2e-*.mjs`, con `navegador.mjs` para las nuevas) |

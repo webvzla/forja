@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.2';
+export const VERSION = '1.0.0-beta.5';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -13,8 +13,37 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
   {
+    version: '1.0.0-beta.5',
+    fecha: '2026-12-30',
+    titulo: 'El coach se oye también en silencio',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Si tienes el móvil en silencio y no oyes al coach, toca «Voz» en el entreno y después «No la oigo». FORJA usará su propia voz, que suena igual. Si tienes música puesta, la parará.' },
+      { tipo: 'mejora', texto: 'Al activar la voz, FORJA te pregunta si la has oído.' },
+    ],
+  },
+  {
+    version: '1.0.0-beta.4',
+    fecha: '2026-12-29',
+    titulo: 'Forja tu día',
+    cambios: [
+      { tipo: 'nuevo', texto: 'La mancuerna del día: en Coach ves de un vistazo tu entreno, tu proteína y tu agua. Cada disco se enciende con lo que apuntas y, si cumples los tres, has forjado el día.' },
+      { tipo: 'nuevo', texto: 'Aspecto nuevo en toda la app: fondo negro, cifras grandes y tarjetas más limpias. Tus temas y tu tamaño de letra siguen igual.' },
+      { tipo: 'mejora', texto: 'En el entreno, los kilos, las repeticiones y la cuenta del descanso se leen desde más lejos.' },
+      { tipo: 'mejora', texto: 'En Rutinas, el botón de color es el del entreno que toca hoy.' },
+      { tipo: 'arreglo', texto: 'Ya no sale un borde azul alrededor de los botones al abrirse un aviso en el iPhone.' },
+    ],
+  },
+  {
+    version: '1.0.0-beta.3',
+    fecha: '2026-12-29',
+    titulo: 'FORJA se actualiza sola',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Cuando hay una versión nueva, FORJA se actualiza sola al volver a la app. Si estás entrenando o escribiendo algo, espera para no cortarte.' },
+    ],
+  },
+  {
     version: '1.0.0-beta.2',
-    fecha: '2026-12-25',
+    fecha: '2026-12-29',
     titulo: 'Más rápida, más clara y sin depender de la cobertura',
     cambios: [
       { tipo: 'nuevo', texto: '«Hoy» en la portada: qué te toca, el botón de empezar y cómo llevas la semana, de un vistazo.' },
@@ -23,6 +52,8 @@ export const NOVEDADES: Novedad[] = [
       { tipo: 'nuevo', texto: 'En el ordenador y en tabletas, el menú va a la izquierda y se aprovecha mejor la pantalla.' },
       { tipo: 'mejora', texto: 'Con la sesión iniciada, FORJA se abre al instante aunque no haya cobertura, y sube tus cambios sola cuando vuelve.' },
       { tipo: 'mejora', texto: 'Iconos nuevos, botones más grandes, mejor contraste y más facilidades para usarla con lector de pantalla.' },
+      { tipo: 'mejora', texto: 'El coach por voz explica para qué sirve, y si tu móvil no puede hablar te lo dice.' },
+      { tipo: 'mejora', texto: '«Cómo se hace» enseña solo el ejercicio: el dibujo, los pasos y los errores frecuentes.' },
       { tipo: 'arreglo', texto: 'Cerrar sesión sin conexión ya la cierra de verdad, y te avisa antes si hay algo sin guardar en tu cuenta.' },
       { tipo: 'arreglo', texto: 'Si el navegador se queda sin sitio o un dato se daña, te lo decimos y puedes guardar una copia. Antes se perdía sin avisar.' },
       { tipo: 'arreglo', texto: 'Las calorías de los días de descanso compensan exactamente las de los días de entreno, sin bajar nunca del mínimo.' },
@@ -72,6 +103,31 @@ export async function comprobarVersion(url = 'version.json'): Promise<EstadoVers
     return { hayNueva: j.version !== VERSION && compararVersiones(VERSION, j.version) < 0, obligatoria, publicada: j.version };
   } catch {
     return nada;
+  }
+}
+
+// Se actualiza sola UNA vez por versión: si tras recargar sigue la de antes (la red ha servido una copia vieja), queda el aviso con su
+// botón en vez de recargar sin parar. `pestana`: dónde estaba la persona, para devolverla ahí.
+const CLAVE_SOLA = 'forja:se-actualiza';
+export function actualizarSola(publicada: string, pestana: string): boolean {
+  try {
+    if (JSON.parse(sessionStorage.getItem(CLAVE_SOLA) ?? 'null')?.version === publicada) return false;
+    sessionStorage.setItem(CLAVE_SOLA, JSON.stringify({ version: publicada, pestana }));
+  } catch {
+    return false; // sin dónde apuntarlo no se puede evitar la repetición: que decida la persona
+  }
+  window.location.reload();
+  return true;
+}
+// Al abrir justo después: dónde estaba y si ya es la nueva. Solo lo dice una vez.
+export function vueltaDeActualizar(): { pestana: string; actualizada: boolean } | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(CLAVE_SOLA) ?? 'null') as { version?: string; pestana?: string } | null;
+    if (!x?.version || !x.pestana) return null;
+    sessionStorage.setItem(CLAVE_SOLA, JSON.stringify({ version: x.version }));
+    return { pestana: x.pestana, actualizada: x.version === VERSION };
+  } catch {
+    return null;
   }
 }
 

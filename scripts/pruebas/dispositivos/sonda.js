@@ -71,6 +71,15 @@
       return decir.call(this, u);
     };
   }
+  // La voz grabada del coach: cada vez que se pide que suene, si el móvil la deja y cuánto dura.
+  let sonarAudio = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    let a = this;
+    a.onended = function () { apuntar('grabada', { que: 'fin', dura: a.duration }); };
+    let r = sonarAudio.call(a);
+    r.then(function () { apuntar('grabada', { que: 'suena', dura: a.duration, muda: a.muted }); }, function (e) { apuntar('grabada', { que: 'error', error: e && e.name + ': ' + e.message }); });
+    return r;
+  };
   let pulsarArchivo = HTMLInputElement.prototype.click;
   HTMLInputElement.prototype.click = function () {
     if (this.type === 'file') { S.archivo = this; if (S.sinSelector) return undefined; this.addEventListener('change', function () { apuntar('archivo', Array.prototype.map.call(this.files, function (f) { return { nombre: f.name, tipo: f.type, bytes: f.size }; })); }); }

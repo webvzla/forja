@@ -1,11 +1,12 @@
 // © 2026 FORJA · Licencia: ver LICENSE y NOTICE.md.
 // Ajustes: apariencia y personalización, tamaño de texto, pantalla de inicio y exportación.
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CREDITOS_VISUALES } from './biblioteca';
 import { Datos, claveDia, copiaDanada, copiaPreBeta, datosApartados, olvidarApartados, olvidarCopiaDanada } from './datos';
 import { APARIENCIA_ORIGINAL, Apariencia, Modo, TAMANOS_TEXTO, TEMAS, apariencia, guardarApariencia, mismaApariencia, paleta } from './tema';
-import { Aviso, Campo, Dialogo, Pantalla, Pildora, Segmentos, Seccion, Tarjeta, c, tam } from './ui';
+import { Aviso, Campo, Dialogo, Pantalla, Pildora, Segmentos, Seccion, Tarjeta, c, rotulo, tam } from './ui';
 import { iaActiva } from './nube';
 import { Recomendar } from './Arena';
 import { compartirArchivo, exportarCopia, textoCSV } from './web';
@@ -34,11 +35,13 @@ function Muestra({ a }: { a: Apariencia }) {
   return (
     <View style={{ backgroundColor: p.fondo, borderRadius: 18, padding: 12, gap: 10, borderWidth: 1, borderColor: p.borde }} accessibilityLabel="Vista previa del tema">
       <View style={{ backgroundColor: p.tarjeta, borderRadius: 16, padding: 14, gap: 8 }}>
-        <Text style={{ color: p.texto, fontSize: tam(17), fontWeight: '900' }}>Pierna A · hoy</Text>
-        <Text style={{ color: p.suave, fontSize: tam(14) }}>6 ejercicios · 45 min</Text>
-        <View style={{ height: 10, borderRadius: 99, backgroundColor: p.campo, overflow: 'hidden' }}>
-          <View style={{ width: '62%', height: '100%', backgroundColor: p.oro, borderRadius: 99 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+          {([[13, 26, p.agua], [18, 44, p.proteina], [18, 58, p.oro], [54, 8, p.acero], [18, 58, p.oro], [18, 44, p.proteina], [13, 26, p.agua]] as const).map(([ancho, alto, color], i) => (
+            <View key={i} style={{ width: ancho, height: alto, borderRadius: i === 3 ? 0 : 3, marginHorizontal: i === 3 ? -3 : 0, backgroundColor: color }} />
+          ))}
         </View>
+        <Text style={{ ...rotulo(26), color: p.texto }}>Pierna A</Text>
+        <Text style={{ color: p.suave, fontSize: tam(14) }}>6 ejercicios, unos 45 min</Text>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <View style={{ backgroundColor: p.oro, borderRadius: 99, paddingHorizontal: 16, paddingVertical: 9 }}>
             <Text style={{ color: p.sobreOro, fontWeight: '800', fontSize: tam(15) }}>Empezar</Text>
@@ -96,7 +99,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
   return (
     <Pantalla titulo="Ajustes" cerrar="Cerrar ajustes" onCerrar={p.onCerrar}>
       <ScrollView contentContainerStyle={e.pagina}>
-        <Seccion>🎨 Apariencia y personalización</Seccion>
+        <Seccion>Apariencia y personalización</Seccion>
         <Tarjeta>
           <Text style={e.etiqueta}>Tema</Text>
           <View style={e.temas}>
@@ -162,7 +165,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
           ) : null}
         </Tarjeta>
 
-        <Seccion>🔠 Tamaño del texto</Seccion>
+        <Seccion>Tamaño del texto</Seccion>
         <Tarjeta>
           <Segmentos<string> etiqueta="Tamaño del texto" valor={String(a.texto)} onCambio={(v) => setA({ ...a, texto: Number(v) })} opciones={TAMANOS_TEXTO.map(([n, t]) => [String(n), t])} />
           <Text style={{ color: c.texto, fontSize: Math.round(16 * a.texto), lineHeight: Math.round(23 * a.texto) }}>
@@ -171,7 +174,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
           {a.texto !== apariencia.texto ? <Pildora chica texto="Aplicar tamaño" onPress={() => aplicar(a)} /> : null}
         </Tarjeta>
 
-        <Seccion>🏠 Pantalla de inicio</Seccion>
+        <Seccion>Pantalla de inicio</Seccion>
         <Tarjeta>
           <Text style={e.nota}>Elige qué tarjetas ver en Coach. El plan de la semana siempre se muestra.</Text>
           {TARJETAS_INICIO.filter(([id]) => id !== 'chat' || iaActiva).map(([id, texto]) => (
@@ -181,7 +184,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
 
         {Platform.OS === 'web' ? (
           <>
-            <Seccion>📤 Exportar</Seccion>
+            <Seccion>Exportar</Seccion>
             <Tarjeta>
               <Text style={e.nota}>Descarga todos tus entrenos en una hoja de cálculo (CSV): fecha, ejercicio, series, peso y repeticiones. Se abre con Excel, Numbers o Google Sheets.</Text>
               <Pildora
@@ -204,7 +207,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
 
         {p.conCuenta && p.onDatos ? (
           <>
-            <Seccion>🔒 Privacidad</Seccion>
+            <Seccion>Privacidad</Seccion>
             <Tarjeta>
               <Interruptor texto="Guardar cómo me sientan los entrenos y si me dolió algo" valor={decisionSensaciones(p.d)?.valor === true} onCambio={(si) => (si ? p.onDatos?.((d) => fijarSensaciones(d, true)) : setRetirar(true))} />
               <Text style={e.nota}>Es opcional y separado del resto. Si lo activas, FORJA te pregunta al terminar cada entreno «¿Cómo ha ido?» y «Me dolió algo» y lo guarda en tu cuenta para darte sugerencias más prudentes. No se comparte en Arena. Puedes retirarlo cuando quieras: se borran las respuestas ya guardadas, también en tus otros dispositivos y en la nube.</Text>
@@ -228,7 +231,7 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
           />
         ) : null}
 
-        <Seccion>🧪 FORJA BETA</Seccion>
+        <Seccion>FORJA BETA</Seccion>
         <Tarjeta>
           <Text style={e.nota}>Versión {VERSION}. Es una versión de pruebas: puede tener errores y la mejoramos cada pocas semanas con vuestras opiniones.</Text>
           <Pildora chica texto={hayNuevas ? '🔔 Qué hay de nuevo' : 'Qué hay de nuevo'} onPress={() => setNovedades(true)} />
@@ -313,6 +316,13 @@ export function Ajustes(p: { d: Datos; onCerrar: () => void; onInicio: (i: Inici
         <Tarjeta>
           <Text style={e.nota}>© 2026 FORJA. «FORJA», su nombre y su logotipo identifican a esta app y a su titular.</Text>
           <Text style={e.nota}>Ilustraciones de FORJA Academy: dibujos de Greg Priday (everkinetic.com) y del proyecto de datos abiertos Everkinetic. Los dibujos originales son CC BY-SA 3.0 y la versión vectorial usada es CC BY-SA 4.0; aquí se muestran convertidos a escala de grises y se distribuyen con la licencia CC BY-SA 4.0. Componentes de código abierto con sus propias licencias (MIT, BSD y otras).</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
+            {([['Licencia CC BY-SA 4.0', CREDITOS_VISUALES.everkinetic.licenciaUrl], ['Origen de las ilustraciones', CREDITOS_VISUALES.everkinetic.url]] as const).map(([texto, url]) => (
+              <Pressable key={url} accessibilityRole="link" onPress={() => Linking.openURL(url)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={[e.nota, { textDecorationLine: 'underline' }]}>{texto}</Text>
+              </Pressable>
+            ))}
+          </View>
           <Text style={e.nota}>FORJA da orientación general de entrenamiento y nutrición; no sustituye el consejo de un profesional sanitario.</Text>
         </Tarjeta>
         <View style={{ height: 40 }} />
@@ -335,7 +345,7 @@ const e = StyleSheet.create({
   via: { width: 50, height: 30, borderRadius: 15, padding: 4, backgroundColor: c.borde, justifyContent: 'center' },
   bolita: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
   pagina: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  etiqueta: { color: c.suave, fontSize: tam(14), fontWeight: '700' },
   temas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tema: { width: apariencia.texto > 1.1 ? '46%' : '31%', flexGrow: 1, alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: 14, backgroundColor: c.campo, borderWidth: 2, borderColor: 'transparent' },
   bola: { width: 30, height: 30, borderRadius: 15 },

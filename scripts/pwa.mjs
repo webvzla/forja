@@ -45,6 +45,7 @@ const csp = {
   'script-src': ["'self'", ...huellas, "'wasm-unsafe-eval'", ...lector, 'https://challenges.cloudflare.com'],
   'style-src': ["'self'", "'unsafe-inline'"], // react-native-web escribe sus estilos en la página
   'img-src': ["'self'", 'data:', 'blob:'],
+  'media-src': ["'self'", 'blob:'], // la voz grabada del coach se une en el móvil (src/voz.ts)
   'connect-src': ["'self'", 'data:', 'blob:', `${CDN}@tesseract.js-data/spa/`, ...nube],
   'worker-src': ["'self'", 'blob:'],
   'frame-src': ['https://challenges.cloudflare.com'],
@@ -58,7 +59,7 @@ writeFileSync(portada, html.replace('<meta charset="utf-8" />', `<meta charset="
 
 const archivos = lista(dist)
   .map((f) => relative(dist, f).split(sep).join('/'))
-  .filter((f) => f !== 'sw.js' && f !== 'version.json' && f !== '.nojekyll' && !f.endsWith('.map'))
+  .filter((f) => f !== 'sw.js' && f !== 'version.json' && f !== '.nojekyll' && !f.endsWith('.map') && !f.startsWith('voz/')) // la voz grabada la baja y la guarda solo quien la usa
   .sort();
 
 const huella = createHash('sha256');

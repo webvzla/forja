@@ -3,6 +3,8 @@
 import { Datos, Rutina } from './datos';
 import { diaHoy, inicioSemana } from './reglas';
 
+export const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
 // Un entreno cuenta para una rutina si lleva su nombre (también en su versión «sin gym» o ligera: «Torso A (en casa)»).
 export const esDeRutina = (nombreSesion: string, rutina: string) => nombreSesion === rutina || nombreSesion.startsWith(`${rutina} (`);
 export const hechaEstaSemana = (d: Datos, r: Rutina) => d.sesiones.some((s) => s.fecha >= inicioSemana() && esDeRutina(s.rutinaNombre, r.nombre));

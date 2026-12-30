@@ -6,7 +6,8 @@ import { useAtras } from './atras';
 import { EJERCICIOS } from './biblioteca';
 import { Datos, Ejercicio, Rutina, mismoEjercicio, nombresEjercicios, nuevoId } from './datos';
 import { EntradaDificultad } from './Dificultad';
-import { Campo, Dialogo, Encabezado, Pildora, Tarjeta, Titulo, c, tam } from './ui';
+import { DIAS, queToca } from './semana';
+import { Campo, Dialogo, Encabezado, Pildora, Tarjeta, Titulo, c, rotulo, tam } from './ui';
 
 // La rutina que se está editando vive fuera de la pantalla: al cambiar de pestaña no se pierde, y al volver sigue abierta.
 // `mias` son las rutinas que había al abrirla: si luego no queda ninguna, ha entrado otra cuenta y el borrador no es suyo.
@@ -83,6 +84,7 @@ export function Rutinas(p: {
       />
     );
 
+  const { deHoy, hecha } = queToca(p.d);
   return (
     <ScrollView contentContainerStyle={e.pagina}>
       <Titulo>Mis rutinas</Titulo>
@@ -90,11 +92,15 @@ export function Rutinas(p: {
       {p.rutinas.map((r) => (
         <Tarjeta key={r.id}>
           <Encabezado estilo={e.nombre}>{r.nombre}</Encabezado>
-          {r.deCoach ? <Text style={{ color: c.oro, fontSize: tam(14), fontWeight: '800' }}>Plan del coach{r.personalizada ? ' · editada por ti (no se toca)' : ''}</Text> : null}
-          <Text style={e.detalle}>{r.ejercicios.map((x) => x.nombre).join(' · ')}</Text>
+          {r.deCoach ? (
+            <Text style={[e.plan, r === deHoy && !hecha && { color: c.oro }]}>
+              {r === deHoy && !hecha ? 'Toca hoy' : `Plan del coach${r.dia === undefined ? '' : `, ${DIAS[r.dia]}`}`}{r.personalizada ? ', editada por ti (no se toca)' : ''}
+            </Text>
+          ) : null}
+          <Text style={e.detalle}>{r.ejercicios.map((x) => x.nombre).join(', ')}</Text>
           <View style={e.fila}>
             <View style={{ flex: 1 }}>
-              <Pildora texto="Empezar" onPress={() => p.onEmpezar(r)} />
+              <Pildora texto="Empezar" tipo={r === deHoy && !hecha ? 'oro' : 'neutro'} onPress={() => p.onEmpezar(r)} />
             </View>
             <Pildora texto="Editar" tipo="neutro" onPress={() => editar(r)} />
           </View>
@@ -266,7 +272,8 @@ function Editor(p: {
 
 const e = StyleSheet.create({
   pagina: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  nombre: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
+  nombre: { ...rotulo(34), color: c.texto },
+  plan: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
   detalle: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },

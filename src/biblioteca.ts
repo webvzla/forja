@@ -32,6 +32,7 @@ export type Ficha = {
   video?: Video;
 };
 
+// Se enseñan solo en Ajustes → Acerca de FORJA: la licencia obliga a nombrar al autor, pero en la ficha del ejercicio estorbaban.
 export const CREDITOS_VISUALES = {
   everkinetic: {
     autor: 'Greg Priday (everkinetic.com) y proyecto de datos abiertos Everkinetic',

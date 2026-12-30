@@ -2,17 +2,17 @@
   "expo": {
     "name": "FORJA BETA",
     "slug": "forja",
-    "version": "1.0.0-beta.2",
+    "version": "1.0.0-beta.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E0F13",
+    "backgroundColor": "#000000",
     "ios": {
       "supportsTablet": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0E0F13",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

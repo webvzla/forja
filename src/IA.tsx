@@ -238,7 +238,7 @@ export function FotoPlato({ onAnadir }: { onAnadir: (x: { nombre: string; protei
 
   return (
     <Tarjeta>
-      <Text style={e.titulo}>📸 Foto del plato</Text>
+      <Text style={e.titulo}>Foto del plato</Text>
       <Text style={e.sub}>¿Comes fuera? Haz una foto y la IA estima calorías y proteína. Luego puedes corregirlo.</Text>
       {plato ? (
         <>

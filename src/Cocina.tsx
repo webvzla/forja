@@ -13,7 +13,7 @@ import { iaActiva, usuarioActual } from './nube';
 import { metaDia, rankingProteina } from './calculos';
 import { avisar } from './Avisos';
 import { useAtras } from './atras';
-import { BotonRedondo, Campo, Chip, Dialogo, Encabezado, Pildora, Seccion, Tarjeta, c, elegido, tam } from './ui';
+import { BotonRedondo, Campo, Chip, Dialogo, Encabezado, Pildora, Seccion, Tarjeta, c, elegido, rotulo, tam } from './ui';
 
 type Actualizar = (f: (d: Datos) => Datos) => void;
 type Preset = DelMenu & { variante: number };
@@ -36,6 +36,9 @@ export const olvidarBorradores = () => {
   memoria.clear();
   oyentes.forEach((f) => f());
 };
+// Algo que se perdería al recargar la página: un alimento a medio escribir, un ticket leyéndose o por revisar, la receta abierta.
+const A_MEDIAS = ['hoy.nombre', 'hoy.proteina', 'hoy.kcal', 'despensa.nombre', 'despensa.cantidad', 'despensa.nuevo', 'despensa.estado', 'despensa.revision', 'recetas.texto', 'recetas.noGusta', 'recetas.activos', 'recetas.pensando', 'recetas.deIA'];
+export const hayBorrador = () => A_MEDIAS.some((k) => { const v = memoria.get(k); return Array.isArray(v) ? v.length > 0 : !!v; });
 // Como `useState`, pero sobrevive al cambio de pestaña. `inicial` tiene que ser siempre el mismo valor (texto, número o constante).
 export function useRecordado<T>(clave: string, inicial: T) {
   const valor = useSyncExternalStore(oir, () => (memoria.has(clave) ? (memoria.get(clave) as T) : inicial));
@@ -249,7 +252,7 @@ export function Despensa({ datos: d, onActualizar }: { datos: Datos; onActualiza
         const semana = meta * 7;
         return (
           <Tarjeta>
-            <Encabezado nivel={3} estilo={e.titulo}>💶 Tu proteína más barata</Encabezado>
+            <Encabezado nivel={3} estilo={e.titulo}>Tu proteína más barata</Encabezado>
             {r.slice(0, 5).map((x, k) => (
               <View key={x.id} style={e.entre}>
                 <Text style={e.linea}>{k + 1}. {x.nombre}</Text>
@@ -809,8 +812,8 @@ const e = StyleSheet.create({
   pagina: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   error: { color: c.rojo, fontSize: tam(15), lineHeight: tam(21) },
-  titulo: { color: c.texto, fontSize: tam(18), fontWeight: '800' },
-  receta: { color: c.texto, fontSize: tam(24), fontWeight: '900' },
+  titulo: { ...rotulo(26), color: c.texto },
+  receta: { ...rotulo(34), color: c.texto },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   entre: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 10 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.tarjeta, borderRadius: 16, paddingLeft: 14, paddingVertical: 6 },
@@ -825,7 +828,7 @@ const e = StyleSheet.create({
   racion: { backgroundColor: c.campo, borderRadius: 999, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   racionTexto: { color: c.texto, fontSize: tam(15), fontWeight: '700' },
   macros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, marginVertical: 4 },
-  valor: { color: c.oro, fontSize: tam(24), fontWeight: '900' },
+  valor: { ...rotulo(34), color: c.oro },
   linea: { color: c.texto, fontSize: tam(15), lineHeight: tam(21), flexShrink: 1 },
   paso: { color: c.texto, fontSize: tam(16), lineHeight: tam(23) },
   nota: { color: c.suave, fontSize: tam(13), lineHeight: tam(18) },

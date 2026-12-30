@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Dialogo, Pildora, Tarjeta, c, tam } from './ui';
+import { Dialogo, Pildora, Tarjeta, c, rotulo, tam } from './ui';
 
 const yaInstalada = () =>
   Platform.OS !== 'web' || window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true;
@@ -47,7 +47,7 @@ export function Instalar({ conCuenta, onCopia }: { conCuenta: boolean; onCopia: 
 
   return (
     <Tarjeta>
-      <Text style={e.titulo}>📲 Instala Forja en tu móvil</Text>
+      <Text style={e.titulo}>Instala Forja en tu móvil</Text>
       <Text style={e.sub}>Con su icono, a pantalla completa y sin internet.</Text>
       <View style={e.botones}>
         <View style={{ flexGrow: 1 }}>
@@ -83,7 +83,7 @@ export function Instalar({ conCuenta, onCopia }: { conCuenta: boolean; onCopia: 
 }
 
 const e = StyleSheet.create({
-  titulo: { color: c.texto, fontSize: tam(19), fontWeight: '900' },
+  titulo: { ...rotulo(26), color: c.texto },
   sub: { color: c.suave, fontSize: tam(15), lineHeight: tam(21) },
   botones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   paso: { color: c.texto, fontSize: tam(16), lineHeight: tam(23) },

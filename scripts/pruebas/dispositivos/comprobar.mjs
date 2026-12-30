@@ -23,6 +23,7 @@ const tactil = m.tactil;
 
 let bien = 0, mal = 0;
 let sinInternet = false;
+let lienzoRoto = false; // el Mac virtual de GitHub no sabe ni leer un dibujo de 20×20: ahí no se puede juzgar a la app
 const noComprobado = [];
 const prueba = (nombre, cond, detalle = '') => {
   if (cond) { bien++; console.log('  ✓', nombre); } else { mal++; console.log('  ✗', nombre, detalle === '' ? '' : `\n      ${typeof detalle === 'string' ? detalle : JSON.stringify(detalle).slice(0, 900)}`); }
@@ -171,13 +172,15 @@ async function uso(p, donde) {
   nota(nav);
   prueba('contexto seguro, almacenamiento, azar criptográfico, service worker y caché', nav.seguro && nav.almacen && nav.azar && nav.trabajador && nav.caches, nav);
   // Lo mínimo que hace falta para reducir una captura o leer un ticket, sin nada de FORJA por medio.
-  nota('lienzo:', await p.js(`(async () => {
+  const lienzo = await p.js(`(async () => { try {
     const c = document.createElement('canvas'); c.width = c.height = 20; const x = c.getContext('2d'); x.fillStyle = '#c00'; x.fillRect(0, 0, 20, 20);
     const r = { punto: [...x.getImageData(5, 5, 1, 1).data] };
     for (const f of ['png', 'jpeg', 'webp']) { r[f] = await new Promise((ok) => c.toBlob((b) => ok(b ? b.type + ' ' + b.size : null), 'image/' + f)); r['url-' + f] = c.toDataURL('image/' + f).slice(0, 26); }
     try { const o = new OffscreenCanvas(20, 20); o.getContext('2d').fillRect(0, 0, 9, 9); const b = await o.convertToBlob(); r.fuera = b.type + ' ' + b.size; } catch (e) { r.fuera = String(e); }
     return r;
-  })()`));
+  } catch (e) { return { roto: String(e) }; } })()`);
+  nota('lienzo:', lienzo);
+  lienzoRoto = !lienzo.png || !lienzo.jpeg;
   prueba('sonido, voz y portapapeles', nav.sonido && (nav.voz || cual === 'webkitgtk') && nav.portapapeles, nav); // WebKitGTK no trae voz
 
   console.log(`\n${donde}: primer uso`);
@@ -307,7 +310,7 @@ async function uso(p, donde) {
   await espera(600);
   await p.clic('🌙 Oscuro');
   await p.clic('Aplicar cambios', 0, false, { recarga: true });
-  prueba('y vuelve al oscuro', await p.ve(/Tu coach/, 20000) && (await p.js('getComputedStyle(document.body).backgroundColor')) === 'rgb(14, 15, 19)');
+  prueba('y vuelve al oscuro', await p.ve(/Tu coach/, 20000) && (await p.js('getComputedStyle(document.body).backgroundColor')) === 'rgb(0, 0, 0)');
 
   await copias(p, donde);
   await academia(p, donde);
@@ -408,7 +411,8 @@ async function academia(p, donde) {
   const fin = await hasta(async () => { const x = await p.texto(); return /No pude leer el ticket|No reconocí ningún/.test(x) ? 'mal' : !/Preparando el lector|Leyendo el ticket/.test(x) ? 'bien' : null; }, 150000, 1000);
   const quedo = await p.texto();
   await foto('ticket');
-  if (/No pude leer el ticket/.test(quedo) && !(await p.js(`fetch('https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/package.json').then((r) => r.ok, () => false)`))) { sinInternet = true; sinComprobar('leer un ticket', 'aquí no hay salida a internet'); }
+  if (lienzoRoto) sinComprobar('leer un ticket', 'este navegador no puede leer ni un dibujo mínimo');
+  else if (/No pude leer el ticket/.test(quedo) && !(await p.js(`fetch('https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/package.json').then((r) => r.ok, () => false)`))) { sinInternet = true; sinComprobar('leer un ticket', 'aquí no hay salida a internet'); }
   else {
     const bien = prueba('se lee la foto de un ticket (Tesseract, dentro del dispositivo)', fin === 'bien' && /pollo/i.test(quedo) && /arroz/i.test(quedo), quedo.slice(0, 500));
     // La app no enseña el motivo técnico: se repite aquí la carga del lector para saber en qué paso falla.
@@ -607,14 +611,15 @@ async function opinion(p, id) {
     nota('foto entregada, bytes:', await p.js(`__sonda.entregarMuestra('foto-girada.jpg')`));
   }
   const preparada = await hasta(() => p.js(`!!__sonda.buscar('Vista previa de la captura', 0, true)`), 20000);
-  prueba('la imagen se reduce y se ve antes de enviarla', preparada, (await p.texto()).match(/No se pudo preparar[^\n]*|Solo se admiten[^\n]*/)?.[0] ?? '');
+  if (lienzoRoto && !preparada) sinComprobar('enviar una captura', 'este navegador no puede leer ni un dibujo mínimo');
+  else prueba('la imagen se reduce y se ve antes de enviarla', preparada, (await p.texto()).match(/No se pudo preparar[^\n]*|Solo se admiten[^\n]*/)?.[0] ?? '');
   await p.js('__sonda.sinSelector = false');
   if (preparada && !elegida) prueba('y sale derecha aunque la cámara la guardara girada', await p.js(`(() => { const e = __sonda.buscar('Vista previa de la captura', 0, true); const i = e.tagName === 'IMG' ? e : e.querySelector('img'); return !!i && i.naturalHeight > i.naturalWidth; })()`));
   await foto('opinion-con-captura');
   await p.tocar(`[...document.querySelectorAll('[role=button]')].filter((e) => /^Enviar/.test(e.textContent.trim())).at(-1)`, 'Enviar');
   prueba('la opinión se envía', await p.ve(/¡Gracias! Lo hemos recibido/, 20000), (await p.texto()).match(/No se pudo[^\n]*/)?.[0] ?? '');
   const lista = await nube('/__prueba/objetos');
-  prueba('y la imagen llega a su carpeta privada', lista.some((x) => x.includes(id)), lista);
+  if (preparada) prueba('y la imagen llega a su carpeta privada', lista.some((x) => x.includes(id)), lista);
   await p.clic('Cerrar', -1);
   await espera(500);
   await p.aria('Cerrar ajustes');
@@ -687,6 +692,38 @@ await parte('voz', async () => {
   nota('voz sin FORJA:', p.s.de('paso'));
   prueba('la voz del sistema no deja parada la página (sin FORJA)', acaba && !p.s.de('paso').some((x) => +(x.match(/parada (\d+) ms/)?.[1] ?? 0) > 3000));
   await foto('voz');
+});
+// Solo si se pide: la voz grabada, que es la que se oye con el iPhone en silencio. Aquí no se puede oír, pero sí ver que el navegador la deja sonar.
+await parte('grabada', async () => {
+  const p = await abrirWeb(5208, 'beta2');
+  await p.sembrar();
+  await p.calibrar();
+  await p.abrir();
+  await p.ve(/Tu coach/, 60000);
+  await p.clic('Empezar', 0);
+  if (await p.ve(/¿Cómo estás hoy\?/, 3000)) await p.clic('Empezar', -1);
+  await p.ve(/0 de \d+ series/);
+  // Con una voz del móvil que no hace nada: si es de verdad, el simulador puede quedarse parado.
+  await p.js(`(() => { Object.getPrototypeOf(speechSynthesis).speak = () => {}; return 1; })()`);
+  await p.aria('Coach por voz');
+  prueba('pregunta si se oye la voz', await p.ve(/No la oigo/));
+  await foto('voz-pregunta');
+  await p.clic('No la oigo');
+  const sonadas = () => p.s.de('grabada').filter((x) => x.que === 'suena');
+  prueba('al tocar «No la oigo» suena el pitido y después la voz de FORJA', !!(await hasta(() => sonadas().length === 2, 20000)) && sonadas()[1].dura > 2, p.s.de('grabada'));
+  await p.ve(/suena aunque el móvil esté en silencio/);
+  await foto('voz-grabada');
+  await p.aria('Serie 1 hecha');
+  prueba('al marcar una serie, suena', !!(await hasta(() => sonadas().length === 3, 8000)), p.s.de('grabada'));
+  for (let i = 0; i < 20; i++) {
+    const [min, seg] = (await p.js(`document.querySelector('[role=timer]')?.textContent ?? '0:00'`)).split(':').map(Number);
+    if (min * 60 + seg <= 20) break;
+    await p.aria('Quitar 15 segundos');
+  }
+  // Lo importante: aquí nadie toca la pantalla, y el iPhone solo deja sonar a lo que ya empezó con un toque.
+  prueba('al acabar el descanso suena sola, sin tocar nada', !!(await hasta(() => sonadas().length === 4, 40000)) && sonadas()[3].dura > 4, p.s.de('grabada'));
+  prueba('y llega hasta el final', !!(await hasta(() => p.s.de('grabada').some((x) => x.que === 'fin' && x.dura > 4), 15000)), p.s.de('grabada'));
+  p.sinErrores('voz grabada');
 });
 await m.cerrar();
 for (const s of abiertos) s.cerrar();

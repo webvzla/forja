@@ -3,9 +3,10 @@ import { ComponentRef, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { avisar } from './Avisos';
 import { Comida as ItemComida, Datos, aCantidad, aNumero, claveDia, nuevoId, formatoNum } from './datos';
+import { metaAgua as aguaDelDia } from './dia';
 import { ALIMENTOS } from './reglas';
 import { Despensa, Menu, Recetas, aplicar, useRecordado } from './Cocina';
-import { Barra, Campo, Encabezado, Pildora, Seccion, Tarjeta, Titulo, c, tam } from './ui';
+import { Barra, Campo, Encabezado, Pildora, Seccion, Tarjeta, Titulo, c, rotulo, tam } from './ui';
 import { FotoPlato } from './IA';
 import { metaDia, textoMetaDia } from './calculos';
 import { iaActiva } from './nube';
@@ -77,7 +78,7 @@ function Hoy(p: { datos: Datos; onActualizar: (f: (d: Datos) => Datos) => void }
   const totalK = items.reduce((n, x) => n + x.kcal, 0);
   const faltan = meta ? meta.proteina - totalP : 0;
   const agua = d.agua[dia] ?? 0;
-  const metaAgua = d.perfil ? Math.round((d.perfil.peso * 35) / 50) * 50 : 2000;
+  const metaAgua = aguaDelDia(d);
 
   const semana = Array.from({ length: 7 }, (_, k) => d.comida[masDias(hoy, -k)] ?? []).filter((x) => x.length);
   const mediaP = semana.length ? semana.reduce((n, x) => n + x.reduce((t, y) => t + y.proteina, 0), 0) / semana.length : 0;
@@ -126,15 +127,15 @@ function Hoy(p: { datos: Datos; onActualizar: (f: (d: Datos) => Datos) => void }
       <Tarjeta>
         <View style={e.entre}>
           <Text style={e.rotulo}>Proteína</Text>
-          <Text style={e.cifra}>{Math.round(totalP)}{meta ? ` / ${meta.proteina}` : ''} g</Text>
+          <Text style={e.de}><Text style={[e.cifra, { color: c.proteina }]}>{Math.round(totalP)}</Text>{meta ? ` / ${meta.proteina}` : ''} g</Text>
         </View>
-        <Barra etiqueta="Progreso de proteína" valor={totalP} max={meta?.proteina ?? 0} color={c.oro} />
+        <Barra etiqueta="Progreso de proteína" valor={totalP} max={meta?.proteina ?? 0} alto={14} color={c.proteina} />
         <View style={e.entre}>
           <Text style={e.rotulo}>Calorías</Text>
-          <Text style={e.cifra}>{Math.round(totalK)}{meta ? ` / ${meta.kcal}` : ''} kcal</Text>
+          <Text style={e.de}><Text style={e.cifra}>{Math.round(totalK)}</Text>{meta ? ` / ${meta.kcal}` : ''} kcal</Text>
         </View>
-        <Barra etiqueta="Progreso de calorías" valor={totalK} max={meta?.kcal ?? 0} color={c.verde} />
-        {meta ? <Text style={{ color: c.oro, fontSize: tam(14), lineHeight: tam(20) }}>{meta.tipo === 'descanso' ? '😴 ' : meta.tipo === 'pierna' ? '🦵 ' : '💪 '}{textoMetaDia(meta)}</Text> : null}
+        <Barra etiqueta="Progreso de calorías" valor={totalK} max={meta?.kcal ?? 0} alto={14} color={c.texto} />
+        {meta ? <Text style={{ color: c.texto, fontSize: tam(15), lineHeight: tam(21) }}>{meta.tipo === 'descanso' ? '😴 ' : meta.tipo === 'pierna' ? '🦵 ' : '💪 '}{textoMetaDia(meta)}</Text> : null}
         <Text style={e.sub}>
           {!meta
             ? 'Completa tu perfil en Coach para ver tus metas.'
@@ -144,7 +145,7 @@ function Hoy(p: { datos: Datos; onActualizar: (f: (d: Datos) => Datos) => void }
         </Text>
         {semana.length ? (
           <Text style={e.sub}>
-            Últimos 7 días: media de {Math.round(mediaP)} g y {Math.round(mediaK)} kcal{meta ? ` · meta cumplida ${cumplidos} de ${semana.length} días` : ''}.
+            Últimos 7 días: media de {Math.round(mediaP)} g y {Math.round(mediaK)} kcal.{meta ? ` Meta de proteína cumplida ${cumplidos} de ${semana.length} días.` : ''}
           </Text>
         ) : null}
       </Tarjeta>
@@ -172,9 +173,9 @@ function Hoy(p: { datos: Datos; onActualizar: (f: (d: Datos) => Datos) => void }
       <Tarjeta>
         <View style={e.entre}>
           <Text style={e.rotulo}>Agua</Text>
-          <Text aria-live="polite" style={e.cifra}>{formatoNum(agua / 1000)} / {formatoNum(metaAgua / 1000)} l</Text>
+          <Text aria-live="polite" style={e.de}><Text style={[e.cifra, { color: c.agua }]}>{formatoNum(agua / 1000)}</Text> / {formatoNum(metaAgua / 1000)} l</Text>
         </View>
-        <Barra etiqueta="Progreso de agua" valor={agua} max={metaAgua} color="#6FB7FF" />
+        <Barra etiqueta="Progreso de agua" valor={agua} max={metaAgua} alto={14} color={c.agua} />
         <View style={e.fila}>
           <View style={{ flexGrow: 1 }}><Pildora chica tipo="neutro" texto="+ 250 ml" onPress={() => cambiarAgua(250)} /></View>
           <View style={{ flexGrow: 1 }}><Pildora chica tipo="neutro" texto="+ 500 ml" onPress={() => cambiarAgua(500)} /></View>
@@ -268,8 +269,9 @@ const e = StyleSheet.create({
   sub: { color: c.suave, fontSize: tam(14), lineHeight: tam(20) },
   entre: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 10, rowGap: 4 },
   rotulo: { color: c.texto, fontSize: tam(16), fontWeight: '800' },
-  cifra: { color: c.oro, fontSize: tam(18), fontWeight: '900' },
-  titulo: { color: c.texto, fontSize: tam(18), fontWeight: '800' },
+  cifra: { ...rotulo(40), color: c.texto },
+  de: { color: c.suave, fontSize: tam(16), fontWeight: '700' },
+  titulo: { ...rotulo(26), color: c.texto },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   alimento: { backgroundColor: c.tarjeta, borderRadius: 16, padding: 12, flexBasis: '48%', flexGrow: 1, minHeight: 66, justifyContent: 'center' },
   alimentoNombre: { color: c.texto, fontSize: tam(15), fontWeight: '800' },

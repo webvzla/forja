@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-Última actualización: **2026-12-28**. Quien trabaje aquí deja este archivo al día antes de terminar.
+Última actualización: **2026-12-29**. Quien trabaje aquí deja este archivo al día antes de terminar.
 
 ## En una frase
 
-La versión publicada es la `1.0.0-beta.1` (rama `main`). La `1.0.0-beta.2` está terminada y probada en `desarrollo`, **sin publicar**: falta que el titular la pruebe y dé el visto bueno.
+FORJA está publicada en https://forjagym.app como beta (de la `1.0.0-beta.2` a la `beta.4` el 2026-12-29 y la `beta.5` el 2026-12-30), con el visto bueno del titular. Quiere que siga ahí, con su mensaje de bienvenida, y que las mejoras se publiquen en esa dirección sin pasar antes por pruebas.forjagym.app.
 
 ## Qué trae la 1.0.0-beta.2
 
@@ -17,46 +17,53 @@ La versión publicada es la `1.0.0-beta.1` (rama `main`). La `1.0.0-beta.2` est�
 - **Cuenta y copias**: borrar la cuenta borra también las capturas de las opiniones; el enlace de «cambiar contraseña» lleva siempre a cambiarla; en un dispositivo compartido, cada copia va a nombre de su cuenta; las copias se revisan antes de restaurarlas.
 - **Pruebas**: las de navegador se lanzan con un comando y se pasan solas en GitHub.
 
+## Qué trae la 1.0.0-beta.4
+
+Rediseño: mancuerna del día en Coach, fondo negro, letra de rótulo en cifras y titulares, colores por meta y tarjetas más limpias en todas las pantallas. No cambia ninguna regla de cálculo ni el formato de los datos. Los motivos, en [`DECISIONES.md`](DECISIONES.md). Falta verlo en un iPhone de verdad (Safari), sobre todo la letra y la animación de los discos.
+
+## Qué trae la 1.0.0-beta.5
+
+El coach por voz se oye también con el móvil en silencio, con una voz grabada propia que elige la persona. Confirmado por el titular en su iPhone: la voz del sistema funciona al quitar el silencio. Falta que confirme la grabada.
+
 ## La web publicada
 
-Comprobada el 2026-12-26, solo leyendo: https://forjagym.app sirve la `1.0.0-beta.1` compilada el 2026-12-03, abre sin errores y se puede entrar sin cuenta. No se han creado cuentas de prueba en producción.
+Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.4` es el commit `ee78833`, la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
 
-## Cómo publicarla
+## Cómo publicar una mejora
 
-1. El titular la prueba (abajo) y da por buenas las reglas de cálculo que cambian.
-2. En `desarrollo`: `npm run comprobar && npm run pruebas && npm run pruebas:sql && npm run pruebas:web`.
-3. Ajustar la fecha de la 1.0.0-beta.2 en `src/version.ts` y pasar `npm run lanzamiento`.
-4. Unir `desarrollo` a `main`. Se publica sola en unos minutos.
-5. Abrir https://forjagym.app: debe salir «Hay una versión nueva». Comprobar entrar, un entreno, una comida y cerrar sesión.
+1. En `desarrollo`: `npm run comprobar && npm run pruebas && npm run pruebas:sql && npm run pruebas:web && npm run pruebas:actualizacion`, y el flujo «Pruebas» de GitHub en verde.
+2. **Subir el número de versión en `src/version.ts` y `app.json`**: si no cambia, los móviles no se enteran de que hay una nueva. Poner la entrada en «Qué hay de nuevo» (`src/version.ts`) y pasar `npm run lanzamiento`. Le faltan siempre tres cosas que ya faltaban en la beta.1: el nombre y el correo del titular, que solo están en las variables de GitHub, y la revisión legal de los textos.
+3. Unir `desarrollo` a `main` (avance directo). Se publica sola en un par de minutos.
+4. Abrir https://forjagym.app y comprobar la versión, un entreno y una comida.
 
 Para volver atrás: `git revert` del cambio en `main` y push. La beta.2 no cambia el formato de los datos.
 
 ## Pruebas y medidas de la 1.0.0-beta.2
 
-Pasadas el 2026-12-28 sobre este código, todas sin fallos:
+Pasadas el 2026-12-29 sobre este código, todas sin fallos:
 
 | Qué | Comando | Resultado |
 |---|---|---|
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
-| Unitarias | `npm run pruebas` | 306 |
+| Unitarias | `npm run pruebas` | 306 (318 en la beta.4) |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
-| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 443 comprobaciones |
-| De la web publicada a la beta.2 y vuelta atrás | `npm run pruebas:actualizacion` | 11 comprobaciones |
+| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 458 comprobaciones (465 en la beta.4) |
+| De la web publicada a la nueva, de esa a la siguiente (sola) y vuelta atrás | `npm run pruebas:actualizacion` | 15 comprobaciones |
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.
 
 ### En navegadores y móviles de verdad
 
-El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari de Mac y Chrome en emuladores de Android. Toca la pantalla, escribe con el teclado del sistema e instala la app. Se lanza al subir la rama `pruebas-dispositivos` (en el mensaje del commit, `[solo iphone]`, `[solo android]`, `[solo safari]` y `[partes uso,cuenta]` limitan la pasada). A veces GitHub no tiene Macs libres y cancela los trabajos a los 15 minutos: se relanzan.
+El flujo «Dispositivos» de GitHub usa Safari en simuladores de iPhone, Safari de Mac y Chrome en emuladores de Android. Toca la pantalla, escribe con el teclado del sistema e instala la app. Se lanza al subir la rama `pruebas-dispositivos` (en el mensaje del commit, `[solo iphone]`, `[solo android]`, `[solo safari]` y `[partes uso,cuenta]` limitan la pasada). Una pasada con fallos no marca el flujo como fallido, para no llenar de correos al titular: hay que leer el resultado de cada trabajo. A veces GitHub no tiene Macs libres y cancela los trabajos a los 15 minutos: se relanzan a mano, sin insistir.
 
 | Dispositivo | Última pasada (2026-12-28) | Falta |
 |---|---|---|
 | Android 16, Chrome 134 | 205 bien, 2 mal | Los dos eran la copia sin conexión, que no se renovaba. Corregido y repetido: pasa |
 | Android 13, Chrome 109 | 202 bien, 3 mal | Lo mismo (corregido, pasa), y que Chrome 109 no ofrece instalar desde la tarjeta (sí desde su menú) |
-| iPhone 18 Pro, iOS 27 | 92 bien, 6 mal | El simulador se colgó a mitad: repetir |
-| iPhone SE, iOS 18 | 258 bien, 11 mal | Instalada quedaba una franja vacía de 20 px abajo: medido y corregido en `public/index.html`, falta repetir la pasada. Los demás salen de un solo toque perdido en Safari, que dejó abierta la bienvenida; instalada, todo pasa |
-| iPhone 17, iOS 26 | 197 bien, 4 mal | Repetir la instalación (la prueba tocaba la fila de al lado, corregido) y la recarga sin conexión. Lo de «se desplaza en horizontal» parece la medida, no la app |
-| Safari de Mac | 158 bien, 3 mal | Leer un ticket y reducir una foto. El lector carga bien; lo que falla es convertir la imagen (`toBlob` devuelve vacío en JPG y en PNG). Se está mirando si es del Mac virtual de GitHub: en iPhone y Android funciona |
+| iPhone SE, iOS 18 | 379 bien, 2 mal | Los dos miden la beta.1: dejaba 20 px vacíos abajo. La beta.2 instalada ocupa toda la pantalla (667 de 667) |
+| iPhone 17, iOS 26 | 376 bien, 4 mal | Dos, lo mismo (874 de 874 con la beta.2; la beta.1 dejaba 62 px). Uno, una cifra que no llegó al escribir la edad, y otro, un «Script error» sin origen al actualizar: ninguno se repite en las demás pasadas |
+| iPhone 18 Pro, iOS 27 | Se para siempre en el mismo punto | **Abierto.** Pasada pendiente de relanzar: `[solo iphone] [ios 27] [sin voz] [partes uso,conexion,beta1,cuenta,instalada,voz]`. Al tocar «Coach por voz» la página se queda parada. Se está mirando si es del simulador o de iOS 27 (parte `voz`, sin nada de FORJA). Hasta saberlo, no dar iOS 27 por bueno |
+| Safari de Mac | 158 bien, 3 mal | El Mac virtual de GitHub no lee ni un dibujo de 20×20 px sin nada de FORJA: ahí no se pueden probar tickets ni capturas. Falta un Mac de verdad |
 
 Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido dos veces):
 
@@ -70,8 +77,8 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 
 ## Espera al titular
 
-- [ ] Preparar `forja-dev` con el SQL que se le ha entregado y pasar su clave publicable, para que pruebas.forjagym.app tenga cuentas y sincronización.
-- [ ] Probar la beta.2 en su iPhone, en https://pruebas.forjagym.app: con Safari y con la app instalada en la pantalla de inicio.
+- [ ] Opcional: preparar `forja-dev` con el SQL que se le ha entregado, si algún día quiere cuentas en pruebas.forjagym.app.
+- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. La voz del coach ya la oye al quitar el silencio (2026-12-30); falta que pruebe la grabada con el iPhone en silencio («Voz» → «No la oigo») y diga la versión de iOS.
 - [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Leer los cambios en Privacidad (versión 3 de los textos): qué pasa con las capturas al borrar la cuenta y con las copias de un dispositivo compartido.
 - [ ] Desplegar la función `avisar-opinion` actualizada: primero en `forja-dev` (enviar una opinión y ver que llega el aviso) y después en producción.
@@ -107,3 +114,6 @@ Se han probado contra una nube simulada, no contra la de producción:
 - **2026-12-27** · Revisión de seguridad: cuenta, copias, política de contenido, dependencias y `avisar-opinion`. Batería de navegador nueva: `cuenta`. `main` no se ha tocado.
 - **2026-12-28** · Se une el trabajo de cálculos, seguridad y dispositivos. Arreglos al revisarlo: la captura de una opinión que se cierra a medio enviar, la copia sin conexión que Chrome tardaba en renovar, y los pasos para instalar en iOS 26 y 27. Las pruebas de adaptación ya no dependen del día de la semana. Prueba nueva: `entorno`, una cuenta en dos dispositivos. pruebas.forjagym.app sirve esta versión, aún sin base de datos.
 - **2026-12-28** · Con una red que no contesta, la app instalada se quedaba en blanco; ahora abre la copia guardada a los 3 segundos (`scripts/pwa.mjs`, comprobado en `pruebas:actualizacion`).
+- **2026-12-29** · La voz del coach, que ahora habla después de guardar la serie, pasa en iOS 26, Android 13 y Android 16 (145, 143 y 143 bien, ningún fallo). Falta repetirla en iOS 18.
+- **2026-12-29** · El titular prueba la app en su iPhone y pide publicarla en forjagym.app. Dos cambios suyos: el botón del altavoz dice «Voz», explica para qué sirve y avisa si el móvil no puede hablar; y «Cómo se hace» ya no lleva créditos ni enlaces (siguen en Ajustes → Acerca de FORJA).
+- **2026-12-29** · Publicada la beta.2 y comprobada en vivo. A petición del titular, FORJA se actualiza sola al volver a la app (beta.3).
