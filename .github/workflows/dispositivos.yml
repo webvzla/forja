@@ -54,10 +54,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: xcode-27, ios: '27', modelo: iPhone 18 Pro }
-          - { runner: macos-26, ios: '26', modelo: iPhone 17 }
-          - { runner: macos-15, ios: '18', modelo: iPhone SE (3rd generation) }
+        # «[ios 26]» en el mensaje pide solo ese: si GitHub no tiene un Mac libre para los demás, los cancela y manda un correo de fallo.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[ios 27]') && '[{"runner":"xcode-27","ios":"27","modelo":"iPhone 18 Pro"}]' || contains(github.event.head_commit.message, '[ios 26]') && '[{"runner":"macos-26","ios":"26","modelo":"iPhone 17"}]' || contains(github.event.head_commit.message, '[ios 18]') && '[{"runner":"macos-15","ios":"18","modelo":"iPhone SE (3rd generation)"}]' || '[{"runner":"xcode-27","ios":"27","modelo":"iPhone 18 Pro"},{"runner":"macos-26","ios":"26","modelo":"iPhone 17"},{"runner":"macos-15","ios":"18","modelo":"iPhone SE (3rd generation)"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
