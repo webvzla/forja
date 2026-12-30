@@ -23,7 +23,7 @@ Rediseño: mancuerna del día en Coach, fondo negro, letra de rótulo en cifras 
 
 ## Qué trae la 1.0.0-beta.5
 
-El coach por voz se oye también con el móvil en silencio, con una voz grabada propia que elige la persona. Confirmado por el titular en su iPhone: la voz del sistema funciona al quitar el silencio. Falta que confirme la grabada.
+El coach por voz se oye también con el móvil en silencio, con una voz grabada propia que elige la persona. Confirmado por el titular en su iPhone: la voz del sistema funciona al quitar el silencio. La grabada también la ha confirmado él, con el iPhone en silencio (2026-12-30, con la beta.5 publicada).
 
 Probada en Chromium y en WebKitGTK (el motor de Safari en Linux): suena al tocar y también sola al acabar el descanso. En el simulador de iPhone está pendiente (`[solo iphone] [ios 26] [partes grabada]`): el 2026-12-30 GitHub no tenía Macs libres y canceló dos pasadas.
 
@@ -80,7 +80,7 @@ Primera visita con 4G lenta y un móvil modesto simulados (mediana de 5, medido 
 ## Espera al titular
 
 - [ ] Opcional: preparar `forja-dev` con el SQL que se le ha entregado, si algún día quiere cuentas en pruebas.forjagym.app.
-- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. La voz del coach ya la oye al quitar el silencio (2026-12-30); falta que pruebe la grabada con el iPhone en silencio («Voz» → «No la oigo») y diga la versión de iOS.
+- [ ] Probar la beta.2 en su iPhone, en https://forjagym.app: con Safari y con la app instalada en la pantalla de inicio. Falta que diga si se actualiza sola y su versión de iOS.
 - [ ] Dar por buenas las reglas de cálculo que cambian, incluidas las dos del 2026-12-27 (`docs/DECISIONES.md`, «Precisión de los cálculos»): semanas cerradas con entrenos de menos y ejercicios estancados.
 - [ ] Leer los cambios en Privacidad (versión 3 de los textos): qué pasa con las capturas al borrar la cuenta y con las copias de un dispositivo compartido.
 - [ ] Desplegar la función `avisar-opinion` actualizada: primero en `forja-dev` (enviar una opinión y ver que llega el aviso) y después en producción.
