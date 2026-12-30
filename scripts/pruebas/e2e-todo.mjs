@@ -29,6 +29,7 @@ const VARIANTES = {
   simulado: { ...VACIO, ...SIMULADO },
   captcha: { ...VACIO, ...SIMULADO, EXPO_PUBLIC_CAPTCHA_SITEKEY: '1x00000000000000000000AA' },
 };
+// Los puertos van por debajo de 32768: a partir de ahí el sistema los reparte al azar y alguna vez uno estaría ocupado.
 // [nombre, variante de la web, argumentos después de la carpeta de salida]
 const BATERIAS = [
   ['retirada', 'simulado', () => ['R1,R2,R3'], 'retirada-1'],
@@ -45,7 +46,8 @@ const BATERIAS = [
   ['primer-uso', 'sincuenta', (_d, puerto) => [String(puerto)]],
   ['cuenta', 'simulado'],
   ['entorno', 'simulado'],
-].map(([guion, variante, extra, nombre = guion], i) => ({ guion, variante, extra: extra ?? (() => []), nombre, web: 15200 + i, api: 55400 + i, cdp: 19000 + i * 50 }));
+  ['apodo', 'simulado'],
+].map(([guion, variante, extra, nombre = guion], i) => ({ guion, variante, extra: extra ?? (() => []), nombre, web: 15200 + i, api: 15400 + i, cdp: 19000 + i * 50 }));
 
 // Cada proceso va en su propio grupo: al acabar (o al interrumpir esto) se cierra el grupo entero. Si no, una batería que se corta a
 // medias deja su Chrome abierto y la siguiente se conecta a ese Chrome viejo, con fallos que no tienen explicación.

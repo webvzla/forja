@@ -181,6 +181,7 @@ try {
   await B.clic('Progreso', -1);
   prueba('Progreso muestra el mismo XP que Coach', (await B.xp()) === xp1, await B.xp());
   await B.clic('Arena', -1);
+  for (let i = 0; i < 10 && !/Logros/.test(await B.texto()); i++) { if (/Elige tu apodo/.test(await B.texto())) await B.clic('Ahora no'); await espera(500); }
   await B.clic('🏅 Logros');
   await espera(1500);
   prueba('Arena (Logros) muestra el mismo XP', (await B.xp()) === xp1, await B.xp());

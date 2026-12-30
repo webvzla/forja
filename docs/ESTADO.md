@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: **2026-12-29**. Quien trabaje aquí deja este archivo al día antes de terminar.
+Última actualización: **2026-12-30**. Quien trabaje aquí deja este archivo al día antes de terminar.
 
 ## En una frase
 
@@ -27,9 +27,13 @@ El coach por voz se oye también con el móvil en silencio, con una voz grabada 
 
 Probada en Chromium y en WebKitGTK (el motor de Safari en Linux): suena al tocar y también sola al acabar el descanso. En el simulador de iPhone está pendiente (`[solo iphone] [ios 26] [partes grabada]`): el 2026-12-30 GitHub no tenía Macs libres y canceló dos pasadas.
 
+## Qué trae la 1.0.0-beta.6
+
+Pedido por el titular: al entrar en Arena, quien aún tiene el apodo automático («Atleta-1A2B») ve la pantalla «Elige tu apodo». Se puede dejar para luego y cambiarlo después desde el Top o desde Amigos. Además, el ranking ya no espera más de 4 s a que se envíe lo pendiente con mala cobertura. Pruebas: `npm run pruebas:web -- apodo` y `scripts/pruebas/arena-cola.test.mjs`.
+
 ## La web publicada
 
-Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.4` es el commit `ee78833`, la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
+Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.5` es el commit `90f44b3`, la `1.0.0-beta.4` es el commit `ee78833`, la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
 
 ## Cómo publicar una mejora
 
@@ -49,7 +53,7 @@ Pasadas el 2026-12-29 sobre este código, todas sin fallos:
 | Nombres, secretos, Academy, tipos y eslint | `npm run comprobar` | 0 errores (3 avisos de dependencias de efectos, intencionados) |
 | Unitarias | `npm run pruebas` | 306 (318 en la beta.4) |
 | Base de datos | `npm run pruebas:sql` | 5 archivos |
-| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 14 baterías, 458 comprobaciones (465 en la beta.4) |
+| Navegador (Chromium, nube simulada) | `npm run pruebas:web` | 15 baterías, 499 comprobaciones (en la beta.6) |
 | De la web publicada a la nueva, de esa a la siguiente (sola) y vuelta atrás | `npm run pruebas:actualizacion` | 15 comprobaciones |
 
 También se ha comprobado que un navegador con la beta.1 instalada pasa a la beta.2 en una recarga, con los datos idénticos y funcionando sin conexión.

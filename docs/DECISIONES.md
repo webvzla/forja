@@ -2,6 +2,15 @@
 
 Lo que se ha decidido y por qué, de lo más reciente a lo más antiguo. Añade una entrada cuando elijas entre varias opciones o cambies una regla.
 
+## 2026-12-30 · El apodo de Arena se pide al entrar (beta.6)
+
+- **Cuándo se pide**: al entrar en Arena con cuenta y no al registrarse. Así llega también a las cuentas que ya existen, y el registro no se alarga para quien no use Arena.
+- **A quién**: solo si el servidor sigue teniendo el apodo que él mismo pone («Atleta-» y cuatro caracteres del identificador). Quien ya lo eligió, aunque fuera en otro móvil, no ve la pregunta.
+- **«Ahora no»** se respeta en ese dispositivo (`forja:arena-apodo:<cuenta>`); queda un botón «Elegir apodo» encima del ranking.
+- **Se guarda directamente**, sin la cola de Arena, para poder decir en el momento si no vale. El servidor rechaza parecidos («F0RJA») que la app no detecta. Antes ese rechazo no se enseñaba.
+- **Sin cobertura** no se pregunta (no se podría guardar) y no se espera más de 4 s: se pregunta la próxima vez.
+- Va en `src/apodos.ts` y no en `servidorArena.ts`, que forma parte de las reglas protegidas por huella.
+
 ## 2026-12-30 · El coach se oye con el iPhone en silencio (beta.5)
 
 El titular activó la voz y no oía nada: tenía el iPhone en silencio, y al quitarlo funcionó. Safari calla en silencio el pitido (Web Audio) y la voz del sistema, y una página no puede saber si el móvil está en silencio. Un `<audio>` normal sí suena.

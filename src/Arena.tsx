@@ -12,6 +12,7 @@ import {
   Reto, TEXTO_OBJETIVO_RETO, TipoObjetivo, diasRestantes, estadoDemoInicial, historialPosiciones, progresoReto, ranking, retosCompletados, terminado,
 } from './competicion';
 import { ArenaNube } from './ArenaNube';
+import { ElegirApodo, MirandoApodo, useApodo } from './ElegirApodo';
 import { misLogros } from './servidorArena';
 import { TarjetaAtleta } from './Atleta';
 import { Aviso, Avatar, Barra, Campo, Chip, Dialogo, Insignia, Pildora, Seccion, Segmentos, Tarjeta, Titulo, Vacio, c, rotulo, tam } from './ui';
@@ -39,7 +40,15 @@ export function Arena(p: PropsArena) {
   const guardar = (cambios: Partial<PreferenciasArena>) =>
     p.onActualizar((x) => ({ ...x, ajustes: { ...x.ajustes, arena: { ...PRIVACIDAD_INICIAL, ...(x.ajustes?.arena ?? {}), demo: x.ajustes?.arena?.demo ?? estado, ...cambios } } }));
   const cambiarEstado = (f: (e: EstadoDemo) => EstadoDemo) => guardar({ demo: f(estado) });
+  const [apodo, seguir] = useApodo(p.conCuenta && !DEMO, prefs.apodo);
 
+  if (apodo)
+    return (
+      <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
+        <Titulo>Arena</Titulo>
+        {apodo === 'mirando' ? <MirandoApodo /> : <ElegirApodo pedir={apodo} onAhoraNo={seguir} onElegido={(x) => { guardar({ apodo: x }); seguir(); }} />}
+      </ScrollView>
+    );
   return (
     <ScrollView contentContainerStyle={e.pagina} keyboardShouldPersistTaps="handled">
       <Titulo>Arena</Titulo>

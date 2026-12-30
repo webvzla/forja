@@ -63,6 +63,7 @@ await pasar({
     await espera(3000);
     prueba('otra cuenta no ve nada de esto', !(await comidas(c)).some((x) => x.includes(marca)));
     await c.clic('Arena', -1);
+    if (await c.ve(/Elige tu apodo/, 5000)) await c.clic('Ahora no');
     await c.ve(/Esta semana llevas \d+ puntos/, 20000);
     await c.clic('👥 Amigos');
     prueba('Arena responde y da un código de amigo', await c.ve(/FORJA-[A-Z0-9]{6}/, 20000), (await c.texto()).slice(0, 300));

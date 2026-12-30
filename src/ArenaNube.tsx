@@ -5,8 +5,10 @@ import { Component, type ReactNode, useCallback, useEffect, useState } from 'rea
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { Dato, Historial, ORO, Podio, Recomendar, e, nombreFila } from './Arena';
+import { apodoAutomatico } from './apodos';
+import { FilaApodo } from './ElegirApodo';
 import { textoInvitacion } from './invitaciones';
-import { PRIVACIDAD_INICIAL, type PreferenciasArena, REGLAS_PUNTOS, apodoValido, metaMinima, TEXTO_OBJETIVO_RETO, type TipoObjetivo } from './competicion';
+import { PRIVACIDAD_INICIAL, type PreferenciasArena, REGLAS_PUNTOS, metaMinima, TEXTO_OBJETIVO_RETO, type TipoObjetivo } from './competicion';
 import type { Datos } from './datos';
 import {
   type Encontrado, type FichaAmigo, type FilaNube, type MiPerfil, type MisAmigos, type RetoNube,
@@ -28,7 +30,9 @@ function useCarga<T>(f: () => Promise<T>, deps: unknown[]) {
   useEffect(() => {
     let vivo = true;
     (async () => {
-      await vaciarCola().catch(() => {}); // primero sube lo pendiente, así el ranking ya lo incluye
+      // Primero sube lo pendiente, así el ranking ya lo incluye. Un envío colgado por mala cobertura tarda un minuto en rendirse: no se le espera tanto.
+      await Promise.race([vaciarCola().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      if (!vivo) return;
       try {
         const r = await f();
         if (vivo) { setDatos(r); setError(''); }
@@ -78,6 +82,9 @@ export function ArenaNube(p: PropsNube) {
   );
 }
 
+const cambiarPrefs = (p: Pick<PropsNube, 'onActualizar'>, cambios: Partial<PreferenciasArena>) =>
+  p.onActualizar((x) => ({ ...x, ajustes: { ...x.ajustes, arena: { ...PRIVACIDAD_INICIAL, ...(x.ajustes?.arena ?? {}), ...cambios } } }));
+
 function ArenaNubeContenido(p: PropsNube) {
   const [cola, setCola] = useState(0);
   useEffect(() => {
@@ -86,13 +93,13 @@ function ArenaNubeContenido(p: PropsNube) {
   return (
     <>
       {cola ? <Aviso tipo="info" texto={`${cola} ${cola === 1 ? 'cambio pendiente' : 'cambios pendientes'} de enviar. Se subirán solos cuando haya conexión.`} /> : null}
-      {p.pestana === 'ranking' ? <RankingNube /> : p.pestana === 'amigos' ? <AmigosNube d={p.d} onActualizar={p.onActualizar} invitacion={p.invitacion ?? null} onInvitacionResuelta={p.onInvitacionResuelta} /> : <RetosNube d={p.d} />}
+      {p.pestana === 'ranking' ? <RankingNube onApodo={(apodo) => cambiarPrefs(p, { apodo })} /> : p.pestana === 'amigos' ? <AmigosNube {...p} invitacion={p.invitacion ?? null} /> : <RetosNube d={p.d} />}
     </>
   );
 }
 
 // ---------- Ranking ----------
-function RankingNube() {
+function RankingNube({ onApodo }: { onApodo: (apodo: string) => void }) {
   const [periodo, setPeriodo] = useState<Periodo>('semana');
   const [categoria, setCategoria] = useState<Categoria>('puntos');
   const [reglas, setReglas] = useState(false);
@@ -121,10 +128,13 @@ function RankingNube() {
   const { filas, antes, historial } = r.datos;
   const yo = filas.findIndex((f) => f.yo) + 1;
   const mio = filas.find((f) => f.yo);
+  const apodo = mio ? <Tarjeta><FilaApodo yo={mio} onCambiado={(a) => { onApodo(a); r.recargar(); }} /></Tarjeta> : null;
+  const sinElegir = !!mio && apodoAutomatico(mio);
 
   return (
     <>
       {filtros}
+      {sinElegir ? apodo : null}
       {filas.length < 2 ? (
         <>
           <Tarjeta>
@@ -153,6 +163,7 @@ function RankingNube() {
           })}
         </Tarjeta>
       )}
+      {sinElegir ? null : apodo}
       <Pressable accessibilityRole="button" onPress={() => setReglas(true)} style={e.pulsable}>
         <Text style={e.enlace}>¿Cómo se consiguen los puntos?</Text>
       </Pressable>
@@ -242,8 +253,7 @@ function FichaDialogo({ id, onCerrar, onCambio }: { id: string; onCerrar: () => 
 
 function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => void; invitacion: string | null; onInvitacionResuelta?: () => void }) {
   const prefs: PreferenciasArena = { ...PRIVACIDAD_INICIAL, ...(p.d.ajustes?.arena ?? {}) };
-  const guardar = (cambios: Partial<PreferenciasArena>) =>
-    p.onActualizar((x) => ({ ...x, ajustes: { ...x.ajustes, arena: { ...PRIVACIDAD_INICIAL, ...(x.ajustes?.arena ?? {}), ...cambios } } }));
+  const guardar = (cambios: Partial<PreferenciasArena>) => cambiarPrefs(p, cambios);
   const r = useCarga(async () => {
     const [perfil, amigos] = await Promise.all([miPerfil(), misAmigos()]);
     return { perfil, amigos } as { perfil: MiPerfil; amigos: MisAmigos };
@@ -252,7 +262,6 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
   const [resultados, setResultados] = useState<Encontrado[] | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string } | null>(null);
-  const [apodo, setApodo] = useState(prefs.apodo.toLowerCase() === 'tú' ? '' : prefs.apodo);
   const miCodigo = r.datos?.perfil.codigo;
   const { invitacion, onInvitacionResuelta } = p;
   useEffect(() => {
@@ -399,21 +408,7 @@ function AmigosNube(p: { d: Datos; onActualizar: (f: (d: Datos) => Datos) => voi
 
       <Seccion>Tu privacidad</Seccion>
       <Tarjeta>
-        <Text style={e.etiqueta}>Tu apodo en Arena</Text>
-        <Campo
-          accessibilityLabel="Tu apodo en Arena"
-          maxLength={24}
-          placeholder={perfil.apodo}
-          value={apodo}
-          onChangeText={setApodo}
-          onBlur={() => {
-            const a = apodo.trim().replace(/\s+/g, ' ');
-            if (!a) return;
-            if (!apodoValido(a)) return setMsg({ tipo: 'error', texto: 'El apodo debe tener entre 2 y 24 letras o números (sin símbolos ni la palabra FORJA).' });
-            guardar({ apodo: a });
-          }}
-        />
-        <Text style={e.nota}>Así te ven los demás en Arena. Nunca se muestra tu email.</Text>
+        <FilaApodo yo={perfil} onCambiado={(apodo) => { guardar({ apodo }); r.recargar(); }} />
         <Text style={e.etiqueta}>¿Quién puede ver tu perfil?</Text>
         <Segmentos<'amigos' | 'nadie'> etiqueta="Visibilidad del perfil" valor={prefs.visible} onCambio={(visible) => guardar({ visible })} opciones={[['amigos', 'Solo amigos'], ['nadie', 'Nadie']]} />
         <Text style={e.etiqueta}>Qué se ve en tu ficha de amigo</Text>

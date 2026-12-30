@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 import { IA_ACTIVA, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { BUCKET_ADJUNTOS } from './adjuntos';
 import { Datos, limpiar } from './datos';
+import { olvidarApodo } from './apodos';
 import { olvidarArena } from './servidorArena';
 import { esquemaMasNuevo, fusionarDatos } from './fusion';
 import { esErrorEsquema, subirDatos, traerNovedades } from './subida';
@@ -116,7 +117,7 @@ export async function borrarCuenta(conCapturas = false): Promise<Borrado> {
   if (quedan && !conCapturas) return { capturas: quedan };
   const { error } = await sb.rpc('borrar_mi_cuenta');
   if (error) return 'error';
-  await olvidarArena(uid);
+  await Promise.all([olvidarArena(uid), olvidarApodo(uid)]);
   await sb.auth.signOut({ scope: 'local' });
   return 'hecho';
 }

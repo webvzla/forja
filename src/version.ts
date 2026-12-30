@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-export const VERSION = '1.0.0-beta.5';
+export const VERSION = '1.0.0-beta.6';
 export const NOMBRE_APP = 'FORJA BETA';
 
 export type CambioNovedad = { tipo: 'nuevo' | 'mejora' | 'arreglo'; texto: string };
@@ -12,6 +12,16 @@ export type Novedad = { version: string; fecha: string; titulo: string; cambios:
 
 // La más reciente primero. Cada versión publicada añade aquí su entrada (es lo que ven las personas en «Qué hay de nuevo»).
 export const NOVEDADES: Novedad[] = [
+  {
+    version: '1.0.0-beta.6',
+    fecha: '2026-12-30',
+    titulo: 'Elige tu apodo',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Al entrar en Arena, FORJA te pregunta qué apodo quieres. Así tus amigos te reconocen en el ranking y en los retos.' },
+      { tipo: 'mejora', texto: 'Puedes cambiar tu apodo desde el Top de Arena o desde Amigos, y te dice al momento si vale.' },
+      { tipo: 'arreglo', texto: 'Con mala cobertura, el ranking de Arena ya no se queda un minuto cargando.' },
+    ],
+  },
   {
     version: '1.0.0-beta.5',
     fecha: '2026-12-30',

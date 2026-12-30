@@ -9,10 +9,11 @@ import { claveDia, datosIniciales } from '../../src/datos.ts';
 
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(s, c, n) {
   if (s === 'react-native') return { url: 'data:text/javascript,export const Platform = { OS: "pruebas" };', shortCircuit: true };
-  if (s === './nube') return { url: 'data:text/javascript,export const sb = { rpc: (...a) => globalThis.__rpc(...a) }; export const usuarioActual = async () => (globalThis.__sesion ? { id: globalThis.__sesion } : null);', shortCircuit: true };
+  if (s === './nube') return { url: 'data:text/javascript,export const sb = { rpc: (...a) => globalThis.__rpc(...a) }; export const usuarioActual = async () => (globalThis.__sesion ? { id: globalThis.__sesion } : null); export const usuarioGuardado = usuarioActual;', shortCircuit: true };
   return n(s, c);
 }`)}`);
 const A = await import('../../src/servidorArena.ts');
+const P = await import('../../src/apodos.ts');
 
 const SIN_RED = { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
 const OK = { data: true, error: null };
@@ -149,4 +150,57 @@ test('solicitarAmistad: «no-encontrado» se trata como el error de perfil no en
   await assert.rejects(A.solicitarAmistad({ codigo: 'AAAA' }), (e) => e.code === 'P0002' && A.textoError(e) === 'No se ha encontrado. Revisa el código o el apodo.');
   responder = async () => ({ data: 'enviada', error: null });
   assert.equal(await A.solicitarAmistad({ codigo: 'AAAA' }), 'enviada');
+});
+
+const ID = '3636abcd-1111-4222-8333-444455556666';
+const perfilNube = (apodo) => async (f, a) => (f === 'mi_perfil' ? { data: { id: ID, apodo, codigo: 'FORJA-AAAAAA' }, error: null } : a?.p_apodo === 'F0RJA' ? { data: null, error: { code: '22023', message: 'apodo no válido' } } : OK);
+const apodos = () => recibidas.filter(([f]) => f === 'actualizar_perfil').map(([, a]) => a.p_apodo);
+
+test('apodo: solo cuenta como automático el que pone el servidor a esa cuenta', () => {
+  assert.equal(P.apodoAutomatico({ id: ID, apodo: 'Atleta-3636' }), true);
+  for (const apodo of ['Atleta-80CE', 'Atleta-3636 ', 'atleta-3636', 'Skyalz']) assert.equal(P.apodoAutomatico({ id: ID, apodo }), false, apodo);
+});
+
+test('apodo: se pregunta a quien tiene el automático, y deja de preguntarse al elegirlo o al decir «Ahora no»', async () => {
+  for (const cerrar of [() => P.guardarApodo('Ana'), () => P.apodoPreguntado()]) {
+    await entrar();
+    responder = perfilNube('Atleta-3636');
+    assert.deepEqual(await P.mirarApodo('Tú'), { actual: 'Atleta-3636', sugerido: '', error: '' });
+    assert.ok(await P.mirarApodo('Tú'), 'si no contesta, se vuelve a preguntar');
+    await cerrar();
+    const antes = recibidas.length;
+    assert.equal(await P.mirarApodo('Tú'), null);
+    assert.equal(recibidas.length, antes, 'y ya no se consulta al servidor');
+  }
+  await entrar(); // otra cuenta en el mismo móvil
+  responder = perfilNube('Atleta-3636');
+  assert.ok(await P.mirarApodo('Tú'));
+});
+
+test('apodo: a quien ya lo tiene no se le pregunta', async () => {
+  await entrar();
+  responder = perfilNube('Skyalz');
+  assert.equal(await P.mirarApodo('Tú'), null);
+  assert.deepEqual(apodos(), []);
+});
+
+test('apodo: el que se eligió en el móvil y no llegó se envía sin preguntar; si no vale, se explica', async () => {
+  await entrar();
+  responder = perfilNube('Atleta-3636');
+  assert.equal(await P.mirarApodo('Ana'), null);
+  assert.deepEqual(apodos(), ['Ana']);
+  await entrar();
+  responder = perfilNube('Atleta-3636');
+  const r = await P.mirarApodo('F0RJA');
+  assert.equal(r.sugerido, 'F0RJA');
+  assert.match(r.error, /no vale/);
+});
+
+test('apodo: sin conexión no se pregunta (no se podría guardar), y se pregunta la próxima vez', async () => {
+  await entrar();
+  responder = async () => SIN_RED;
+  await assert.rejects(P.mirarApodo('Tú'));
+  await assert.rejects(P.guardarApodo('Ana'), (e) => /Sin conexión/.test(P.errorApodo(e)));
+  responder = perfilNube('Atleta-3636');
+  assert.ok(await P.mirarApodo('Tú'));
 });
