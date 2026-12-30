@@ -704,7 +704,7 @@ await parte('grabada', async () => {
   if (await p.ve(/¿Cómo estás hoy\?/, 3000)) await p.clic('Empezar', -1);
   await p.ve(/0 de \d+ series/);
   // Con una voz del móvil que no hace nada: si es de verdad, el simulador puede quedarse parado.
-  await p.js(`(() => { Object.getPrototypeOf(speechSynthesis).speak = () => {}; return 1; })()`);
+  await p.js(`(() => { if (window.speechSynthesis) Object.getPrototypeOf(speechSynthesis).speak = () => {}; else Object.defineProperty(window, 'speechSynthesis', { value: { speak() {}, cancel() {} } }); return 1; })()`);
   await p.aria('Coach por voz');
   prueba('pregunta si se oye la voz', await p.ve(/No la oigo/));
   await foto('voz-pregunta');

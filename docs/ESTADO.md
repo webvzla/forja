@@ -25,6 +25,8 @@ Rediseño: mancuerna del día en Coach, fondo negro, letra de rótulo en cifras 
 
 El coach por voz se oye también con el móvil en silencio, con una voz grabada propia que elige la persona. Confirmado por el titular en su iPhone: la voz del sistema funciona al quitar el silencio. Falta que confirme la grabada.
 
+Probada en Chromium y en WebKitGTK (el motor de Safari en Linux): suena al tocar y también sola al acabar el descanso. En el simulador de iPhone está pendiente (`[solo iphone] [ios 26] [partes grabada]`): el 2026-12-30 GitHub no tenía Macs libres y canceló dos pasadas.
+
 ## La web publicada
 
 Desde la beta.3 **se actualiza sola** al volver a la app, salvo en mitad de un entreno o con algo abierto o a medio escribir (`actualizarSola` en `src/version.ts`). Para volver atrás: la `1.0.0-beta.4` es el commit `ee78833`, la `1.0.0-beta.3` es el commit `443f057`, la `1.0.0-beta.2` es el commit `cdae6ab` y la `1.0.0-beta.1`, `cefe376`. No se han creado cuentas de prueba en producción.
